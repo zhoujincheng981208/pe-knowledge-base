@@ -1,0 +1,68 @@
+# Butterfly 主题配置覆盖（只写需要改的，主题默认配置自动合并）
+
+# 导航菜单（对应旧博客：首页/时间轴/标签/分类/友链/关于）
+menu:
+  首页: / || fas fa-home
+  时间轴: /archives/ || fas fa-archive
+  标签: /tags/ || fas fa-tags
+  分类: /categories/ || fas fa-folder-open
+  友链: /links/ || fas fa-link
+  关于: /about/ || fas fa-heart
+
+nav:
+  fixed: true
+
+# 侧边栏站点信息
+avatar: https://zhoujincheng-picture.oss-cn-hangzhou.aliyuncs.com/微信截图_20220821010456.png
+name: 周锦程
+description: 电力电子与储能知识库
+
+# 侧边栏卡片（仿旧博客：公告/最新文章/分类/标签/归档/网站资讯）
+aside:
+  enable: true
+  hide_on_mobile: false
+  layout:
+    - siteInfo
+    - announcement
+    - recent_post
+    - categories
+    - tags
+    - archives
+    - websiteInfo
+
+announcement:
+  enable: true
+  content: 这是我的电力电子知识库，记录 PCS 控制、硬件设计与测试方法。发现错误欢迎指正。
+
+recent_post:
+  limit: 5
+
+categories:
+  limit: 10
+
+tags:
+  limit: 10
+
+archives:
+  limit: 5
+
+websiteInfo:
+  enable: true
+
+# 页脚
+footer:
+  custom_text: 有志者事竟成，破釜沉舟百二秦关终属楚
+
+# 分类页树形显示 + 计数（与旧博客一致）
+category:
+  tree: true
+  count: true
+
+# 深色模式
+darkmode:
+  enable: true
+  switch: true
+
+# 评论关闭
+comments:
+  enable: false

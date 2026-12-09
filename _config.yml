@@ -1,0 +1,50 @@
+# Hexo 配置 —— 电力电子知识库
+# 仿照 zhoujincheng981208.github.io/categories/ 的 Butterfly 风格搭建
+
+# Site
+title: 电力电子知识库
+subtitle: 周锦程
+description: PCS 控制、硬件设计与测试方法的个人知识沉淀
+author: 周锦程
+language: zh-CN
+timezone: Asia/Shanghai
+
+# URL
+url: https://zhoujincheng981208.github.io/pe-knowledge-base
+root: /pe-knowledge-base/
+permalink: :year/:month/:day/:title/
+permalink_defaults:
+pretty_urls:
+  trailing_index: true
+  trailing_html: true
+
+# Directory
+source_dir: source
+public_dir: public
+tag_dir: tags
+archive_dir: archives
+category_dir: categories
+
+# Writing
+new_post_name: :title.md
+default_layout: post
+auto_spacing: false
+titlecase: false
+
+# Index generator（首页生成规则，Hexo 8 需显式配置）
+index_generator:
+  path: ''
+  per_page: 10
+  order_by: -date
+
+# Pagination
+per_page: 10
+
+# Theme
+theme: butterfly
+
+# 部署到 GitHub Pages（gh-pages 分支）
+deploy:
+  type: git
+  repo: https://github.com/zhoujincheng981208/pe-knowledge-base.git
+  branch: gh-pages
