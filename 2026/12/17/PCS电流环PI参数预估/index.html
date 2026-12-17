@@ -1,0 +1,364 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>PCS 电流环 PI 参数预估（模最优整定） | 电力电子知识库</title><meta name="author" content="周锦程"><meta name="copyright" content="周锦程"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="适用：三相 PCS &#x2F; 变流器，L 或 LCL 滤波器电流内环，数字控制（DSP&#x2F;MCU），电网电压前馈补偿后按模最优整定。整理日期：2026-12-17  一、符号约定（最先要钉死的地方）   符号 含义 单位 备注    L 滤波电感 H 单项电感，不是线电感   R 电感 ESR Ω 决定 Ki，必须实测或取 datasheet   fs 开关频率 Hz 16kHz 是">
+<meta property="og:type" content="article">
+<meta property="og:title" content="PCS 电流环 PI 参数预估（模最优整定）">
+<meta property="og:url" content="https://zhoujincheng981208.github.io/pe-knowledge-base/2026/12/17/PCS%E7%94%B5%E6%B5%81%E7%8E%AFPI%E5%8F%82%E6%95%B0%E9%A2%84%E4%BC%B0/index.html">
+<meta property="og:site_name" content="电力电子知识库">
+<meta property="og:description" content="适用：三相 PCS &#x2F; 变流器，L 或 LCL 滤波器电流内环，数字控制（DSP&#x2F;MCU），电网电压前馈补偿后按模最优整定。整理日期：2026-12-17  一、符号约定（最先要钉死的地方）   符号 含义 单位 备注    L 滤波电感 H 单项电感，不是线电感   R 电感 ESR Ω 决定 Ki，必须实测或取 datasheet   fs 开关频率 Hz 16kHz 是">
+<meta property="og:locale" content="zh_CN">
+<meta property="article:published_time" content="2026-12-17T09:30:00.000Z">
+<meta property="article:modified_time" content="2026-12-17T09:30:00.293Z">
+<meta property="article:author" content="周锦程">
+<meta property="article:tag" content="PCS">
+<meta property="article:tag" content="PI">
+<meta property="article:tag" content="整定">
+<meta property="article:tag" content="电流环">
+<meta name="twitter:card" content="summary"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "PCS 电流环 PI 参数预估（模最优整定）",
+  "url": "https://zhoujincheng981208.github.io/pe-knowledge-base/2026/12/17/PCS%E7%94%B5%E6%B5%81%E7%8E%AFPI%E5%8F%82%E6%95%B0%E9%A2%84%E4%BC%B0/",
+  "image": "",
+  "datePublished": "2026-12-17T09:30:00.000Z",
+  "dateModified": "2026-12-17T09:30:00.293Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "周锦程",
+      "url": "https://zhoujincheng981208.github.io/pe-knowledge-base"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/pe-knowledge-base/img/favicon.png"><link rel="canonical" href="https://zhoujincheng981208.github.io/pe-knowledge-base/2026/12/17/PCS%E7%94%B5%E6%B5%81%E7%8E%AFPI%E5%8F%82%E6%95%B0%E9%A2%84%E4%BC%B0/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/pe-knowledge-base/css/index.css?v=5.7.3"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/all.min.css"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        try {
+          const data = { value }
+
+          if (ttl != null) {
+            data.expiry = Date.now() + ttl * 86400000
+          }
+
+          localStorage.setItem(key, JSON.stringify(data))
+        } catch (e) {
+          console.error(e)
+        }
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return
+
+        try {
+          const data = JSON.parse(itemStr)
+
+          if (data.expiry && Date.now() > data.expiry) {
+            localStorage.removeItem(key)
+            return
+          }
+
+          return data.value
+        } catch {
+          localStorage.removeItem(key)
+        }
+      }
+    }
+
+    const scriptCache = new Map()
+    const cssCache = new Map()
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => {
+        if (scriptCache.has(url)) {
+          return scriptCache.get(url)
+        }
+
+        const promise = new Promise((resolve, reject) => {
+          const script = document.createElement('script')
+
+          script.src = url
+          script.async = true
+
+          for (const key in attr) {
+            script.setAttribute(key, attr[key])
+          }
+
+          script.onload = resolve
+          script.onerror = reject
+
+          document.head.appendChild(script)
+        })
+
+        scriptCache.set(url, promise)
+
+        return promise
+      },
+      getCSS: (url, id) => {
+        if (cssCache.has(url)) {
+          return cssCache.get(url)
+        }
+
+        const promise = new Promise((resolve, reject) => {
+          const link = document.createElement('link')
+
+          link.rel = 'stylesheet'
+          link.href = url
+
+          if (id) {
+            link.id = id
+          }
+
+          link.onload = resolve
+          link.onerror = reject
+
+          document.head.appendChild(link)
+        })
+
+        cssCache.set(url, promise)
+
+        return promise
+      },
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!false && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const metaThemeColor = document.querySelector('meta[name="theme-color"]')
+      const activateDarkMode = () => {
+        document.documentElement.dataset.theme = 'dark'
+        if (metaThemeColor !== null) {
+          metaThemeColor.setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.dataset.theme = 'light'
+        if (metaThemeColor !== null) {
+          metaThemeColor.setAttribute('content', '#ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          theme === 'dark' ? activateDarkMode() : theme === 'light' ? activateLightMode() : null
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/pe-knowledge-base/',
+  algolia: undefined,
+  localSearch: undefined,
+  translate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'null',
+  Snackbar: undefined,
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid@4.13.1/dist/infinitegrid.min.js',
+    buttonText: '加载更多',
+    errorText: '画廊加载失败'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: false,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: 'PCS 电流环 PI 参数预估（模最优整定）',
+  isHighlightShrink: false,
+  isToc: true,
+  pageType: 'post'
+}</script><meta name="generator" content="Hexo 8.1.2"></head><body><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src="/pe-knowledge-base/" onerror="this.onerror=null;this.src='/pe-knowledge-base/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/pe-knowledge-base/archives/"><div class="headline">文章</div><div class="length-num">5</div></a><a href="/pe-knowledge-base/tags/"><div class="headline">标签</div><div class="length-num">12</div></a><a href="/pe-knowledge-base/categories/"><div class="headline">分类</div><div class="length-num">3</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/pe-knowledge-base/"><i class="fa-fw fas fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/pe-knowledge-base/archives/"><i class="fa-fw fas fa-archive"></i><span> 时间轴</span></a></div><div class="menus_item"><a class="site-page" href="/pe-knowledge-base/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/pe-knowledge-base/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><a class="site-page" href="/pe-knowledge-base/links/"><i class="fa-fw fas fa-link"></i><span> 友链</span></a></div><div class="menus_item"><a class="site-page" href="/pe-knowledge-base/about/"><i class="fa-fw fas fa-heart"></i><span> 关于</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="not-top-img fixed" id="page-header"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/pe-knowledge-base/"><span class="site-name">电力电子知识库</span></a><a class="nav-page-title" href="/pe-knowledge-base/"><span class="site-name">PCS 电流环 PI 参数预估（模最优整定）</span><span class="site-name"><i class="fa-solid fa-circle-arrow-left"></i><span>  返回首页</span></span></a></span><div id="menus"><div class="menus_items"><div class="menus_item"><a class="site-page" href="/pe-knowledge-base/"><i class="fa-fw fas fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/pe-knowledge-base/archives/"><i class="fa-fw fas fa-archive"></i><span> 时间轴</span></a></div><div class="menus_item"><a class="site-page" href="/pe-knowledge-base/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/pe-knowledge-base/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><a class="site-page" href="/pe-knowledge-base/links/"><i class="fa-fw fas fa-link"></i><span> 友链</span></a></div><div class="menus_item"><a class="site-page" href="/pe-knowledge-base/about/"><i class="fa-fw fas fa-heart"></i><span> 关于</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav></header><main class="layout" id="content-inner"><div id="post"><div id="post-info"><h1 class="post-title">PCS 电流环 PI 参数预估（模最优整定）</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-17T09:30:00.000Z" title="发表于 2026-12-17 17:30:00">2026-12-17</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-17T09:30:00.293Z" title="更新于 2026-12-17 17:30:00">2026-12-17</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/pe-knowledge-base/categories/%E7%AC%94%E8%AE%B0/">笔记</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title=""><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">浏览量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div><article class="container post-content" id="article-container"><blockquote>
+<p>适用：三相 PCS &#x2F; 变流器，L 或 LCL 滤波器电流内环，数字控制（DSP&#x2F;MCU），电网电压前馈补偿后按模最优整定。<br>整理日期：2026-12-17</p>
+</blockquote>
+<h2 id="一、符号约定（最先要钉死的地方）"><a href="#一、符号约定（最先要钉死的地方）" class="headerlink" title="一、符号约定（最先要钉死的地方）"></a>一、符号约定（最先要钉死的地方）</h2><table>
+<thead>
+<tr>
+<th>符号</th>
+<th>含义</th>
+<th>单位</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>L</code></td>
+<td>滤波电感</td>
+<td>H</td>
+<td>单项电感，不是线电感</td>
+</tr>
+<tr>
+<td><code>R</code></td>
+<td>电感 ESR</td>
+<td>Ω</td>
+<td>决定 Ki，必须实测或取 datasheet</td>
+</tr>
+<tr>
+<td><code>fs</code></td>
+<td>开关频率</td>
+<td>Hz</td>
+<td><strong>16kHz 是 fs，不是 Ts</strong></td>
+</tr>
+<tr>
+<td><code>Ts</code></td>
+<td>采样周期</td>
+<td>s</td>
+<td><code>Ts = 1/fs</code>，16kHz → 62.5μs</td>
+</tr>
+<tr>
+<td><code>Td</code></td>
+<td>总控制延时</td>
+<td>s</td>
+<td>1.5 拍 &#x3D; 1.5Ts；2 拍 &#x3D; 2Ts（多一拍计算延时）</td>
+</tr>
+<tr>
+<td><code>Kpwm</code></td>
+<td>PWM 等效电压增益</td>
+<td>—</td>
+<td>由 PI 输出的量纲决定，见第三节</td>
+</tr>
+<tr>
+<td><code>Ti</code></td>
+<td>积分时间常数</td>
+<td>s</td>
+<td><code>Ti = L/R</code></td>
+</tr>
+<tr>
+<td><code>Vdc</code></td>
+<td>直流母线电压</td>
+<td>V</td>
+<td>仅在归一化输出时需要</td>
+</tr>
+</tbody></table>
+<h2 id="二、核心公式（三条，背下来）"><a href="#二、核心公式（三条，背下来）" class="headerlink" title="二、核心公式（三条，背下来）"></a>二、核心公式（三条，背下来）</h2><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">Kp = L / (2 · Kpwm · Td)</span><br><span class="line">Ti = L / R          →   Ki = Kp / Ti = R / (2 · Kpwm · Td)</span><br><span class="line">ωc = 1 / (2 · Td)   （rad/s，转 Hz 除以 2π）</span><br></pre></td></tr></table></figure>
+
+<p>工程折减：以上理论值统一乘 <strong>0.5~0.7</strong>（死区、采样噪声、计算延时吃裕度）。</p>
+<p>两条反直觉的结论，记牢：</p>
+<ul>
+<li><strong>带宽 ωc 只由延时 Td 决定，与电感 L 无关。</strong> 电感从 200μH 换到 120μH，Kp 等比例缩小，但带宽不变——别指望靠换小电感提带宽。</li>
+<li><strong>Ki 也与 L 无关</strong>（<code>Ki = R/(2·Kpwm·Td)</code>），只跟随 ESR 和延时走。</li>
+</ul>
+<h2 id="三、Kpwm-怎么取（量纲决定一切）"><a href="#三、Kpwm-怎么取（量纲决定一切）" class="headerlink" title="三、Kpwm 怎么取（量纲决定一切）"></a>三、Kpwm 怎么取（量纲决定一切）</h2><table>
+<thead>
+<tr>
+<th>PI 输出量</th>
+<th>Kpwm</th>
+<th>例子（Vdc&#x3D;800V）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>电压指令（V），后面单独做 <code>u/(Vdc/2)</code> 归一化再送 SVPWM</td>
+<td><strong>1</strong></td>
+<td>1，推荐</td>
+</tr>
+<tr>
+<td>归一化调制量 <code>m∈[−1,1]</code>，SPWM</td>
+<td><code>Vdc/2</code></td>
+<td>400</td>
+</tr>
+<tr>
+<td>归一化调制量 <code>m∈[−1,1]</code>，SVPWM 线性区</td>
+<td><code>Vdc/√3</code></td>
+<td>462</td>
+</tr>
+</tbody></table>
+<p><strong>强烈建议把 PI 输出定义为电压指令（V），Kpwm 取 1。</strong> 若走归一化调制量，Kp&#x2F;Ki 都要再除以 Vdc&#x2F;2，容易差几百倍。</p>
+<h2 id="四、完整算例：L-120μH，fs-16kHz，2-拍，Vdc-800V"><a href="#四、完整算例：L-120μH，fs-16kHz，2-拍，Vdc-800V" class="headerlink" title="四、完整算例：L&#x3D;120μH，fs&#x3D;16kHz，2 拍，Vdc&#x3D;800V"></a>四、完整算例：L&#x3D;120μH，fs&#x3D;16kHz，2 拍，Vdc&#x3D;800V</h2><p>给定：<code>L=120e-6 H</code>，<code>R=20mΩ</code>，<code>Ts=62.5μs</code>，<code>Td=2Ts=125μs</code>，<code>Kpwm=1</code></p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line">Kp = 120e-6 / (2 × 1 × 125e-6) = 0.48 V/A</span><br><span class="line">Ti = 120e-6 / 0.02 = 6 ms</span><br><span class="line">Ki = 0.02 / (2 × 1 × 125e-6) = 80 V/(A·s)</span><br><span class="line">ωc = 1 / (2 × 125e-6) = 4000 rad/s ≈ 637 Hz</span><br></pre></td></tr></table></figure>
+
+<p>折减后工程值（电压指令输出）：<strong>Kp &#x3D; 0.24<del>0.34 V&#x2F;A，Ki &#x3D; 40</del>56 V&#x2F;(A·s)，带宽 320~450 Hz</strong></p>
+<p>若 PI 输出为归一化调制量（Kpwm&#x3D;400），上面 Kp&#x2F;Ki 都除以 400：<br><strong>Kp &#x3D; 6e-4<del>8.5e-4 (1&#x2F;A)，Ki &#x3D; 0.1</del>0.14 (1&#x2F;(A·s))</strong></p>
+<h2 id="五、延时拍数对照表（L-120μH，R-20mΩ，Vdc-800V）"><a href="#五、延时拍数对照表（L-120μH，R-20mΩ，Vdc-800V）" class="headerlink" title="五、延时拍数对照表（L&#x3D;120μH，R&#x3D;20mΩ，Vdc&#x3D;800V）"></a>五、延时拍数对照表（L&#x3D;120μH，R&#x3D;20mΩ，Vdc&#x3D;800V）</h2><table>
+<thead>
+<tr>
+<th>量</th>
+<th>1.5 拍（Td&#x3D;94μs）</th>
+<th>2 拍（Td&#x3D;125μs）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Kp 理论 (V&#x2F;A)</td>
+<td>0.64</td>
+<td>0.48</td>
+</tr>
+<tr>
+<td>Kp 工程 (V&#x2F;A)</td>
+<td>0.32~0.45</td>
+<td>0.24~0.34</td>
+</tr>
+<tr>
+<td>Ki 理论 (V&#x2F;(A·s))</td>
+<td>107</td>
+<td>80</td>
+</tr>
+<tr>
+<td>Ki 工程 (V&#x2F;(A·s))</td>
+<td>50~75</td>
+<td>40~56</td>
+</tr>
+<tr>
+<td>带宽理论</td>
+<td>849 Hz</td>
+<td>637 Hz</td>
+</tr>
+<tr>
+<td>带宽工程</td>
+<td>420~600 Hz</td>
+<td>320~450 Hz</td>
+</tr>
+</tbody></table>
+<p>拍数从 1.5 加到 2，Kp、Ki、ωc <strong>全部乘 0.75</strong>（都反比于 Td）。2 拍更保守、裕度更足；采样噪声大或死区明显时优先用 2 拍。</p>
+<h2 id="六、常见坑（自检清单）"><a href="#六、常见坑（自检清单）" class="headerlink" title="六、常见坑（自检清单）"></a>六、常见坑（自检清单）</h2><ol>
+<li>把 16kHz 当 Ts 用 → 周期差 16000 倍，Kp 直接错到天上去。</li>
+<li>Kpwm 没按 PI 输出量纲取 → 归一化输出忘了除 Vdc&#x2F;2，Kp 差 400 倍。</li>
+<li>以为电感小了带宽就能上去 → 带宽只看延时。</li>
+<li><code>Ki = Kp/Ti</code> 算错数量级 → 校验：<code>Ki = R/(2·Kpwm·Td)</code>，示例应是 ~80 而不是 ~0.08。</li>
+<li>把 ESR 当 0 → Ti 无穷大、Ki 为 0，积分项形同虚设。</li>
+<li>只按理论值直接下装 → 不留 0.5~0.7 的折减，现场一上电压跌落就振荡。</li>
+</ol>
+<h2 id="七、调试顺序建议"><a href="#七、调试顺序建议" class="headerlink" title="七、调试顺序建议"></a>七、调试顺序建议</h2><ol>
+<li>电流环先只给 P + 电网电压前馈（含 <code>ωL</code> 解耦项），稳态压降能接受就不加 I。</li>
+<li>从工程值下限起调，阶跃给定看超调与稳定时间，逐步往上加 Kp。</li>
+<li>需要积分时再加 Ki，从 40 起（示例工况），观察电压跌落、PLL 扰动时是否和外环打架。</li>
+<li>功率外环带宽取电流环的 <strong>1&#x2F;5~1&#x2F;10</strong>，示例工况即 <strong>40~120 Hz</strong>。</li>
+<li>若参考功率与实际功率对不上，先查功率计算口径&#x2F;标幺基值&#x2F;测点，最后才查 PI。</li>
+</ol>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://zhoujincheng981208.github.io/pe-knowledge-base">周锦程</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://zhoujincheng981208.github.io/pe-knowledge-base/2026/12/17/PCS%E7%94%B5%E6%B5%81%E7%8E%AFPI%E5%8F%82%E6%95%B0%E9%A2%84%E4%BC%B0/">https://zhoujincheng981208.github.io/pe-knowledge-base/2026/12/17/PCS%E7%94%B5%E6%B5%81%E7%8E%AFPI%E5%8F%82%E6%95%B0%E9%A2%84%E4%BC%B0/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://zhoujincheng981208.github.io/pe-knowledge-base" target="_blank">电力电子知识库</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/pe-knowledge-base/tags/PCS/">PCS</a><a class="post-meta__tags" href="/pe-knowledge-base/tags/PI/">PI</a><a class="post-meta__tags" href="/pe-knowledge-base/tags/%E7%94%B5%E6%B5%81%E7%8E%AF/">电流环</a><a class="post-meta__tags" href="/pe-knowledge-base/tags/%E6%95%B4%E5%AE%9A/">整定</a></div><div class="post-share"><div class="social-share" data-image="/pe-knowledge-base/" data-sites="facebook,x,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.6/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.6/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related full-width" href="/pe-knowledge-base/2026/12/09/ANPC1456%E7%AE%A1%E5%B7%A5%E9%A2%9123%E9%AB%98%E9%A2%91%E5%8F%91%E6%B3%A2%E5%B0%81%E6%B3%A2%E6%96%B9%E6%A1%88/" title="ANPC1456管工频23高频发波、封波方案"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">ANPC1456管工频23高频发波、封波方案</div></div><div class="info-2"><div class="info-item-1">ANPC 三电平桥臂发波与封波逻辑设计说明，设计版本 V1.3。内容涵盖拓扑与接口约定、请求码（格雷码）规则、换流与死区时序、封波收敛流程及待拍板事项，含 15 张时序&#x2F;状态示意图与 12 张对照表。 配套程序源码（私有）：anpc-gating-fsm · epwmout.vhd  程序存放于私有仓库，需登录 GitHub 且有权限才能访问；未授权访问返回 404。   原稿为完整排版的独立页面，下方内嵌展示。若显示不全，点「新窗口打开」查看完整版。     新窗口打开完整评审稿 →      (function(){   function fit(){     var f=document.getElementById('anpc-review-frame');     if(!f) return;     try{       var h=f.contentWindow.document.documentElement.scrollHeight;       if(h>200) f.style.height=(h+20)+'px';     }catch(e){ ...</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/pe-knowledge-base/2026/12/09/%E7%AC%94%E8%AE%B0/" title="笔记"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-12-09</div><div class="info-item-2">笔记</div></div><div class="info-2"><div class="info-item-1">PCS 控制、硬件设计、热测试等技术笔记，按项目与主题逐步沉淀。 </div></div></div></a></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src="/pe-knowledge-base/" onerror="this.onerror=null;this.src='/pe-knowledge-base/img/friend_404.gif'" alt="avatar"/></div><div class="author-info-name">周锦程</div><div class="author-info-description">PCS 控制、硬件设计与测试方法的个人知识沉淀</div><div class="site-data"><a href="/pe-knowledge-base/archives/"><div class="headline">文章</div><div class="length-num">5</div></a><a href="/pe-knowledge-base/tags/"><div class="headline">标签</div><div class="length-num">12</div></a><a href="/pe-knowledge-base/categories/"><div class="headline">分类</div><div class="length-num">3</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/xxxxxx"><i class="fab fa-github"></i><span>Follow Me</span></a></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">This is my Blog</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%80%E3%80%81%E7%AC%A6%E5%8F%B7%E7%BA%A6%E5%AE%9A%EF%BC%88%E6%9C%80%E5%85%88%E8%A6%81%E9%92%89%E6%AD%BB%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%89"><span class="toc-number">1.</span> <span class="toc-text">一、符号约定（最先要钉死的地方）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%8C%E3%80%81%E6%A0%B8%E5%BF%83%E5%85%AC%E5%BC%8F%EF%BC%88%E4%B8%89%E6%9D%A1%EF%BC%8C%E8%83%8C%E4%B8%8B%E6%9D%A5%EF%BC%89"><span class="toc-number">2.</span> <span class="toc-text">二、核心公式（三条，背下来）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%89%E3%80%81Kpwm-%E6%80%8E%E4%B9%88%E5%8F%96%EF%BC%88%E9%87%8F%E7%BA%B2%E5%86%B3%E5%AE%9A%E4%B8%80%E5%88%87%EF%BC%89"><span class="toc-number">3.</span> <span class="toc-text">三、Kpwm 怎么取（量纲决定一切）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%9B%9B%E3%80%81%E5%AE%8C%E6%95%B4%E7%AE%97%E4%BE%8B%EF%BC%9AL-120%CE%BCH%EF%BC%8Cfs-16kHz%EF%BC%8C2-%E6%8B%8D%EF%BC%8CVdc-800V"><span class="toc-number">4.</span> <span class="toc-text">四、完整算例：L&#x3D;120μH，fs&#x3D;16kHz，2 拍，Vdc&#x3D;800V</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%BA%94%E3%80%81%E5%BB%B6%E6%97%B6%E6%8B%8D%E6%95%B0%E5%AF%B9%E7%85%A7%E8%A1%A8%EF%BC%88L-120%CE%BCH%EF%BC%8CR-20m%CE%A9%EF%BC%8CVdc-800V%EF%BC%89"><span class="toc-number">5.</span> <span class="toc-text">五、延时拍数对照表（L&#x3D;120μH，R&#x3D;20mΩ，Vdc&#x3D;800V）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%85%AD%E3%80%81%E5%B8%B8%E8%A7%81%E5%9D%91%EF%BC%88%E8%87%AA%E6%A3%80%E6%B8%85%E5%8D%95%EF%BC%89"><span class="toc-number">6.</span> <span class="toc-text">六、常见坑（自检清单）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E4%B8%83%E3%80%81%E8%B0%83%E8%AF%95%E9%A1%BA%E5%BA%8F%E5%BB%BA%E8%AE%AE"><span class="toc-number">7.</span> <span class="toc-text">七、调试顺序建议</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/pe-knowledge-base/2026/12/17/PCS%E7%94%B5%E6%B5%81%E7%8E%AFPI%E5%8F%82%E6%95%B0%E9%A2%84%E4%BC%B0/" title="PCS 电流环 PI 参数预估（模最优整定）">PCS 电流环 PI 参数预估（模最优整定）</a><time datetime="2026-12-17T09:30:00.000Z" title="发表于 2026-12-17 17:30:00">2026-12-17</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/pe-knowledge-base/2026/12/09/ANPC1456%E7%AE%A1%E5%B7%A5%E9%A2%9123%E9%AB%98%E9%A2%91%E5%8F%91%E6%B3%A2%E5%B0%81%E6%B3%A2%E6%96%B9%E6%A1%88/" title="ANPC1456管工频23高频发波、封波方案">ANPC1456管工频23高频发波、封波方案</a><time datetime="2026-12-09T07:30:00.000Z" title="发表于 2026-12-09 15:30:00">2026-12-09</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/pe-knowledge-base/2026/12/09/%E8%B5%84%E6%96%99/" title="资料">资料</a><time datetime="2026-12-09T01:04:00.000Z" title="发表于 2026-12-09 09:04:00">2026-12-09</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/pe-knowledge-base/2026/12/09/%E7%AC%94%E8%AE%B0/" title="笔记">笔记</a><time datetime="2026-12-09T01:02:00.000Z" title="发表于 2026-12-09 09:02:00">2026-12-09</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/pe-knowledge-base/2026/12/09/%E5%B7%A5%E5%85%B7/" title="工具">工具</a><time datetime="2026-12-09T01:00:00.000Z" title="发表于 2026-12-09 09:00:00">2026-12-09</time></div></div></div></div></div></div></main><footer id="footer"><div class="footer-other"><div class="footer-copyright"><span class="copyright">&copy;&nbsp;2025 - 2026 By 周锦程</span><span class="framework-info"><span>框架 </span><a target="_blank" rel="noopener" href="https://hexo.io">Hexo 8.1.2</a><span class="footer-separator">|</span><span>主题 </span><a target="_blank" rel="noopener" href="https://github.com/jerryc127/hexo-theme-butterfly">Butterfly 5.7.3</a></span></div><div class="footer_custom_text">有志者事竟成，破釜沉舟百二秦关终属楚</div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/pe-knowledge-base/js/utils.js?v=5.7.3"></script><script src="/pe-knowledge-base/js/main.js?v=5.7.3"></script><div class="js-pjax"></div><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script></div></body></html>
