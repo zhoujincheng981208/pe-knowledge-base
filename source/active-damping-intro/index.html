@@ -460,6 +460,19 @@ html { scroll-padding-top: 78px; }
       <tr><td>电网电压置零</td><td>令 <code>u_g = 0</code></td><td>求的是"<code>u_inv → i2</code>"这条通道（滤波器自身会不会振荡），故把另一个独立源 <code>u_g</code> 短路置零；<strong>不是电网真的没电压</strong>，电网扰动可另算一条通道</td></tr>
     </table></div>
 
+    <h4>控制量怎么写：星号与下标的读法（后面各章一直用到）</h4>
+    <p>推导里会遇到 <code>u*</code>、<code>u_ctrl</code>、<code>u_ad</code>、<code>i_damp*</code> 这种写法。规则只有两条：<strong>下标说"这个量从哪来"，上标说"它是给定还是实际值"</strong>。下表一次认全，后面不再逐个解释：</p>
+    <div class="table-wrap"><table>
+      <tr><th>写法</th><th>读法</th><th>例子</th></tr>
+      <tr><td class="mono">上标 *</td><td><strong>给定值 / 参考值</strong>（reference、command），即控制器希望跟踪到的目标值。<strong>不是乘号</strong></td><td><code>u*</code> 逆变器电压给定；<code>u_inv*</code> 桥臂电压给定；<code>i_damp*</code> 阻尼电流给定</td></tr>
+      <tr><td class="mono">下标 <b>ad</b> / <b>damp</b></td><td>英文缩写 <b>a</b>ctive <b>d</b>amping / <b>d</b>amping：有源阻尼环节算出来的<strong>补偿量</strong></td><td><code>u_ad</code> 阻尼补偿电压</td></tr>
+      <tr><td class="mono">下标 <b>ctrl</b></td><td><b>ctrl</b>oller：主控制器（电流环 PI）自己算出的原始指令，还没扣阻尼</td><td><code>u_ctrl</code></td></tr>
+      <tr><td class="mono">下标 <b>C</b></td><td><b>c</b>apacitor：滤波电容上的量</td><td><code>i_C</code> 电容电流、<code>u_C</code> 电容电压</td></tr>
+      <tr><td class="mono">下标 <b>v</b> / <b>ff</b> / <b>h</b> / <b>lp</b></td><td><b>v</b>irtual 虚拟；<b>f</b>eed<b>f</b>orward 前馈；<b>h</b>igh-frequency 高频分量；<b>l</b>ow-<b>p</b>ass 低通</td><td><code>R_v</code> 虚拟电阻、<code>K_ff</code> 前馈增益、<code>u_{C,h}</code> 电容电压高频分量、<code>ω_lp</code> 低通截止角频率</td></tr>
+      <tr><td class="mono">(k)　与　·</td><td><code>(k)</code> 表示第 k 拍的采样值（不是函数调用）；<code>·</code> 中圆点是普通乘法</td><td><code>i(k) − i(k−1)</code> 本拍减上一拍；<code>K_c·i_C</code> 两个量相乘</td></tr>
+    </table></div>
+    <div class="callout"><strong>一个模板就够：</strong>后面所有方案的骨架都是 <code>给定 = 主控输出 − 阻尼项</code>，即 <code>u* = u_ctrl − u_ad</code>。换方案时变的只是"阻尼项怎么由采样算出来"，这个结构不变。</div>
+
     <h4>专门解释：为什么可以把 u_g 假设成 0？</h4>
     <p>初学者最容易卡在这一句。先说结论：<strong>不是"电网真的没电压"，也不是"电网不重要"，而是求单输入传递函数时按叠加定理把另一个独立输入置零。</strong></p>
     <p>不置零 <code>u_g</code> 时，把四步方程完整解出来，并网电流其实是<strong>两个独立输入叠加</strong>的结果：</p>
@@ -642,8 +655,9 @@ html { scroll-padding-top: 78px; }
       </div>
       <div class="card">
         <h3 style="margin-top:0">有源：用反馈"假装"有电阻</h3>
-        <p>测一个电压或电流，乘一个增益得到补偿电压 <code>u_ad</code>，叠加到调制给定上。电流并不流过任何真实电阻，因此<strong>不产生额外有功损耗</strong>。</p>
+        <p>测一个电压或电流，乘一个增益得到补偿电压 <code>u_ad</code>（<b>a</b>ctive <b>d</b>amping 缩写，就是"有源阻尼补偿量"），叠加到调制给定上。电流并不流过任何真实电阻，因此<strong>不产生额外有功损耗</strong>。</p>
         <div class="formula">u* = u_ctrl <span class="hl2">− u_ad</span>　→　方程里凭空长出 s² 项</div>
+        <p class="chapter-note">记号读法：<code>u*</code> 带星号是<strong>给定值</strong>（最终交给调制的电压目标，不是乘号），<code>u_ctrl</code> 是主控原始输出，<code>u_ad</code> 是阻尼补偿量；<code>u* = u_ctrl − u_ad</code> 这个骨架后面每种方案都一样。全部记号见 1.3 节"控制量怎么写"。</p>
       </div>
     </div>
 
@@ -664,6 +678,7 @@ html { scroll-padding-top: 78px; }
     <div class="section-head"><span class="section-num">03</span><h2>电压型与电流型：两条路线，一个本质</h2></div>
     <p class="section-sub">按反馈的状态量分类：采电流是电流型，采电压是电压型；<strong>3.4 单独把你工程用的一拍差分从头推一遍</strong>。</p>
 
+    <p class="chapter-note"><strong>读表先认记号：</strong><code>*</code> = 给定（参考值，不是乘号）｜<code>ctrl</code> = 主控原始输出｜<code>ad</code> = active damping（有源阻尼补偿）｜<code>damp</code> = damping（阻尼）｜<code>C</code> = 电容｜<code>v</code> = virtual（虚拟）｜<code>ff</code> = 前馈｜<code>h</code> = 高频分量｜<code>lp</code> = 低通｜<code>k</code> = 第 k 拍。完整读法见 1.3 节"控制量怎么写"。</p>
     <div class="table-wrap"><table>
       <tr><th>类型</th><th>反馈量</th><th>典型控制律</th><th>特点</th><th>一句话</th></tr>
       <tr><td><span class="tag a">电流型</span></td><td>电容电流 i_C</td><td class="mono">u* = u_ctrl − K_c·i_C</td><td>需额外一只电容电流霍尔；阻尼最干净、机理最纯，只需整定一个 <code>K_c</code>，噪声不放大；成本与接线多一路采样</td><td>最直接，比例环节就能阻尼</td></tr>
