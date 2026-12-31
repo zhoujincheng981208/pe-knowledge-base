@@ -40,6 +40,10 @@ index_generator:
 # Pagination
 per_page: 10
 
+# 独立 HTML 原稿原样输出，不套主题（避免破坏内嵌绘图脚本）
+skip_render:
+  - 'active-damping-intro/**'
+
 # Theme
 theme: butterfly
 
