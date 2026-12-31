@@ -1,0 +1,1661 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>有源阻尼算法介绍 · 从 LCL 谐振到工程代码</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-sc@5.3.0/chinese-simplified-700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5.3.0/400.css">
+<style>
+:root {
+  --bg: #ffffff;
+  --bg-soft: #f6f8fa;
+  --surface: #ffffff;
+  --text: rgba(0,0,0,0.94);
+  --text-body: rgba(0,0,0,0.86);
+  --text-muted: rgba(0,0,0,0.52);
+  --border: rgba(0,0,0,0.10);
+  --border-strong: rgba(0,0,0,0.18);
+  --accent: #0075de;
+  --accent-soft: #e8f2fe;
+  --accent2: #0f766e;
+  --accent2-soft: #e6f5f2;
+  --accent3: #b45309;
+  --accent3-soft: #fef3e2;
+  --danger: #b91c1c;
+  --danger-soft: #fef2f2;
+  --viz-series-1: var(--accent);
+  --viz-series-2: var(--accent2);
+  --viz-series-8: var(--danger);
+  --code-bg: #0f172a;
+  --code-text: #e2e8f0;
+  --shadow: 0 4px 18px rgba(0,0,0,0.04), 0 1px 4px rgba(0,0,0,0.03);
+  --radius: 12px;
+  --font-head: "Noto Serif SC", "Songti SC", Georgia, serif;
+  --font-body: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+}
+[data-theme="dark"] {
+  --bg: #0d1117;
+  --bg-soft: #131922;
+  --surface: #161d27;
+  --text: rgba(255,255,255,0.96);
+  --text-body: rgba(255,255,255,0.86);
+  --text-muted: rgba(255,255,255,0.54);
+  --border: rgba(255,255,255,0.11);
+  --border-strong: rgba(255,255,255,0.20);
+  --accent: #60a5fa;
+  --accent-soft: rgba(96,165,250,0.13);
+  --accent2: #5eead4;
+  --accent2-soft: rgba(94,234,212,0.12);
+  --accent3: #fbbf24;
+  --accent3-soft: rgba(251,191,36,0.12);
+  --danger: #f87171;
+  --danger-soft: rgba(248,113,113,0.12);
+  --code-bg: #090d14;
+  --code-text: #e2e8f0;
+  --shadow: 0 6px 24px rgba(0,0,0,0.32), 0 1px 4px rgba(0,0,0,0.2);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text-body);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.8;
+  letter-spacing: 0.01em;
+}
+img { max-width: 100%; height: auto; }
+h1, h2, h3, h4, h5, h6 { color: var(--text); font-family: var(--font-head); margin: 0; }
+h1 { font-weight: 700; }
+h2, h3, h4 { font-weight: 700; }
+p { margin: 0 0 16px; }
+code, .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+button { cursor: pointer; font-family: inherit; }
+
+.topbar {
+  position: sticky; top: 0; z-index: 40;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+}
+.topbar-inner {
+  max-width: 1120px; margin: 0 auto; padding: 0 24px;
+  display: flex; align-items: center; gap: 16px; min-height: 58px;
+}
+.brand { font-family: var(--font-head); font-weight: 700; font-size: 15px; color: var(--text); white-space: nowrap; }
+.brand span { color: var(--accent); }
+.nav { display: flex; gap: 4px; overflow-x: auto; flex: 1; scrollbar-width: none; }
+.nav::-webkit-scrollbar { display: none; }
+.nav a {
+  color: var(--text-muted); font-size: 13px; padding: 8px 11px; border-radius: 6px;
+  white-space: nowrap; transition: background 0.2s, color 0.2s;
+}
+.nav a:hover { background: var(--bg-soft); color: var(--text); }
+.nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.theme-btn {
+  background: var(--bg-soft); border: 1px solid var(--border); color: var(--text);
+  border-radius: 8px; padding: 8px 12px; font-size: 12px; min-height: 38px; white-space: nowrap;
+}
+.theme-btn:hover { border-color: var(--accent); color: var(--accent); }
+.theme-btn:active { transform: scale(0.96); }
+
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+.narrow { max-width: 820px; margin: 0 auto; padding: 0 24px; }
+
+.hero { padding: 72px 0 64px; border-bottom: 1px solid var(--border); }
+.hero-grid { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 48px; align-items: center; }
+.hero-kicker {
+  display: inline-block; font-size: 12px; letter-spacing: 0.08em; color: var(--accent);
+  background: var(--accent-soft); padding: 5px 12px; border-radius: 999px; margin-bottom: 24px;
+}
+.hero h1 { font-size: clamp(30px, 4.6vw, 52px); line-height: 1.18; letter-spacing: -0.02em; margin-bottom: 20px; }
+.hero h1 em { font-style: normal; color: var(--accent); }
+.hero-lead { font-size: 16px; color: var(--text-body); max-width: 620px; margin-bottom: 24px; }
+.hero-quote {
+  border-left: 3px solid var(--accent); background: var(--bg-soft);
+  padding: 16px 20px; border-radius: 0 8px 8px 0; font-size: 14px; color: var(--text-body);
+}
+.hero-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 24px;
+}
+.hero-card-title { font-size: 12px; color: var(--text-muted); margin-bottom: 16px; letter-spacing: 0.04em; }
+.kv { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-bottom: 1px dashed var(--border); }
+.kv:last-child { border-bottom: 0; }
+.kv .k { font-size: 13px; color: var(--text-muted); }
+.kv .v { font-family: var(--font-mono); font-weight: 500; font-size: 16px; color: var(--accent); }
+
+.section { padding: 64px 0; border-bottom: 1px solid var(--border); }
+.section-head { display: flex; align-items: baseline; gap: 16px; margin-bottom: 32px; }
+.section-num {
+  font-family: var(--font-mono); font-size: 14px; color: var(--accent);
+  background: var(--accent-soft); padding: 4px 10px; border-radius: 6px; font-weight: 500;
+}
+.section h2 { font-size: clamp(22px, 3vw, 30px); line-height: 1.3; letter-spacing: -0.015em; }
+.section-sub { color: var(--text-muted); font-size: 14px; margin: -20px 0 28px 58px; }
+h3 { font-size: 18px; margin: 32px 0 12px; }
+h4 { font-size: 15px; margin: 20px 0 8px; }
+h5 { font-size: 14px; font-weight: 700; margin: 18px 0 6px; }
+h6 { font-size: 13.5px; font-weight: 700; margin: 16px 0 6px; }
+
+.card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 24px;
+}
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+
+.callout { padding: 16px 20px; border-radius: 8px; margin: 20px 0; font-size: 14px; border: 1px solid var(--border); }
+.callout-info { background: var(--accent-soft); border-color: transparent; border-left: 3px solid var(--accent); }
+.callout-warn { background: var(--accent3-soft); border-color: transparent; border-left: 3px solid var(--accent3); }
+.callout-danger { background: var(--danger-soft); border-color: transparent; border-left: 3px solid var(--danger); }
+.callout-ok { background: var(--accent2-soft); border-color: transparent; border-left: 3px solid var(--accent2); }
+.callout strong { color: var(--text); }
+
+.formula {
+  font-family: var(--font-mono); font-size: 14px; line-height: 1.7;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px;
+  padding: 14px 18px; margin: 16px 0; overflow-x: auto; color: var(--text);
+  text-align: center; white-space: nowrap;
+}
+.formula.left { text-align: left; }
+.formula .hl { color: var(--accent); font-weight: 500; }
+.formula .hl2 { color: var(--accent2); }
+.formula .hl3 { color: var(--accent3); }
+sup, sub { font-size: 0.72em; }
+.boxeq {
+  display: inline-block; padding: 12px 18px; border: 1.5px solid var(--accent);
+  border-radius: 8px; background: var(--accent-soft); margin: 10px auto; text-align: center;
+}
+
+.table-wrap { overflow-x: auto; margin: 20px 0; border: 1px solid var(--border); border-radius: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { background: var(--bg-soft); color: var(--text); font-weight: 500; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td code { font-size: 12.5px; color: var(--accent); }
+.tag { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 4px; background: var(--bg-soft); color: var(--text-muted); border: 1px solid var(--border); }
+.tag.a { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.tag.b { background: var(--accent2-soft); color: var(--accent2); border-color: transparent; }
+.tag.c { background: var(--accent3-soft); color: var(--accent3); border-color: transparent; }
+
+.steps { counter-reset: st; margin: 24px 0; }
+.step { position: relative; padding: 0 0 24px 48px; counter-increment: st; }
+.step::before {
+  content: counter(st); position: absolute; left: 0; top: 0;
+  width: 30px; height: 30px; border-radius: 50%; background: var(--accent);
+  color: #fff; font-family: var(--font-mono); font-size: 13px;
+  display: flex; align-items: center; justify-content: center; font-weight: 500;
+}
+.step::after { content: ""; position: absolute; left: 14px; top: 34px; bottom: 0; width: 1px; background: var(--border-strong); }
+.step:last-child::after { display: none; }
+.step h4 { margin: 3px 0 6px; }
+.step p { margin: 0; font-size: 14px; }
+
+details {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 0 18px; margin: 12px 0;
+}
+details summary {
+  cursor: pointer; padding: 14px 0; font-weight: 500; color: var(--text);
+  font-size: 14.5px; list-style: none; display: flex; align-items: center; gap: 10px;
+}
+details summary::-webkit-details-marker { display: none; }
+details summary::before { content: "+"; color: var(--accent); font-family: var(--font-mono); font-size: 16px; width: 14px; }
+details[open] summary::before { content: "−"; }
+details .detail-body { padding: 0 0 18px 24px; border-top: 1px dashed var(--border); margin-top: 2px; padding-top: 14px; font-size: 14px; }
+
+.code-wrap { margin: 20px 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--border-strong); }
+.code-head {
+  background: #1e293b; color: #cbd5e1; font-family: var(--font-mono); font-size: 12px;
+  padding: 10px 16px; display: flex; justify-content: space-between; align-items: center;
+}
+.code-head .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; margin-right: 8px; }
+pre {
+  margin: 0; background: var(--code-bg); color: var(--code-text); padding: 18px 20px;
+  overflow-x: auto; font-family: var(--font-mono); font-size: 12.8px; line-height: 1.75;
+  tab-size: 4;
+}
+pre .cm { color: #94a3b8; }
+pre .kw { color: #7dd3fc; }
+pre .fn { color: #fde68a; }
+pre .nu { color: #f9a8d4; }
+pre .st { color: #86efac; }
+pre .hl { background: rgba(56,189,248,0.14); display: inline-block; width: 100%; }
+
+.lab { background: var(--bg-soft); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; margin: 24px 0; }
+.lab-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.lab-title { font-size: 16px; font-weight: 500; color: var(--text); }
+.lab-hint { font-size: 12px; color: var(--text-muted); }
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 18px; }
+.ctrl label { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--text-muted); margin-bottom: 6px; }
+.ctrl label b { font-family: var(--font-mono); color: var(--accent); font-weight: 500; }
+.ctrl input[type=range] { width: 100%; accent-color: var(--accent); }
+.chart-box { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+canvas { display: block; width: 100%; }
+.readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 14px; }
+.readout .m { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+.readout .m .l { font-size: 11.5px; color: var(--text-muted); }
+.readout .m .n { font-family: var(--font-mono); font-size: 19px; color: var(--text); font-weight: 500; margin-top: 2px; }
+.readout .m .n.good { color: var(--accent2); }
+.readout .m .n.bad { color: var(--danger); }
+
+.quiz { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 24px; margin: 14px 0; }
+.quiz h4 { margin: 0 0 12px; font-size: 15px; }
+.opt {
+  display: block; width: 100%; text-align: left; padding: 10px 14px; margin: 6px 0;
+  background: var(--bg-soft); border: 1px solid var(--border); border-radius: 7px;
+  color: var(--text-body); font-size: 13.5px; min-height: 44px;
+}
+.opt:hover { border-color: var(--accent); color: var(--accent); }
+.opt:active { transform: scale(0.99); }
+.opt.right { border-color: var(--accent2); background: var(--accent2-soft); color: var(--accent2); }
+.opt.wrong { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
+.quiz-fb { font-size: 13px; margin-top: 8px; color: var(--text-muted); min-height: 20px; }
+
+.footer { padding: 48px 0 64px; color: var(--text-muted); font-size: 13px; }
+.footer h3 { font-size: 15px; color: var(--text); margin-bottom: 10px; }
+.glossary { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 16px; }
+.glossary div { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; font-size: 13px; }
+.glossary b { color: var(--text); display: block; margin-bottom: 3px; }
+
+
+/* ---- 阅读导航：进度条、本节导航、目录抽屉、回到顶部 ---- */
+html { scroll-padding-top: 78px; }
+.progress { position: fixed; top: 0; left: 0; height: 3px; width: 0; background: var(--accent); z-index: 70; transition: width 0.08s linear; }
+.fab-stack { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 10px; z-index: 50; }
+.fab { width: 46px; height: 46px; border-radius: 50%; background: var(--surface); border: 1px solid var(--border-strong); box-shadow: var(--shadow); color: var(--text); font-size: 12px; font-family: var(--font-body); display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1; }
+.fab:hover { border-color: var(--accent); color: var(--accent); }
+.toc-mask { position: fixed; inset: 0; background: rgba(0,0,0,0.38); opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 55; }
+.toc-mask.open { opacity: 1; pointer-events: auto; }
+.toc-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(360px, 88vw); background: var(--surface); border-left: 1px solid var(--border); box-shadow: var(--shadow); transform: translateX(102%); transition: transform 0.22s ease; z-index: 56; display: flex; flex-direction: column; }
+.toc-panel.open { transform: translateX(0); }
+.toc-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.toc-head strong { font-family: var(--font-head); font-size: 15px; color: var(--text); }
+.toc-close { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 6px; width: 30px; height: 30px; color: var(--text-muted); font-size: 16px; line-height: 1; padding: 0; }
+.toc-close:hover { color: var(--accent); border-color: var(--accent); }
+.toc-body { overflow-y: auto; padding: 6px 0 28px; -webkit-overflow-scrolling: touch; }
+.toc-sec { display: block; padding: 9px 18px; font-size: 13.5px; color: var(--text); font-weight: 600; }
+.toc-sec .n { color: var(--accent); font-family: var(--font-mono); font-size: 12px; margin-right: 8px; font-weight: 500; }
+.toc-sub { display: block; padding: 6px 18px 6px 42px; font-size: 12.5px; color: var(--text-muted); border-left: 2px solid transparent; }
+.toc-sec:hover, .toc-sub:hover { background: var(--bg-soft); text-decoration: none; }
+.toc-sub.active { color: var(--accent); border-left-color: var(--accent); background: var(--accent-soft); }
+.mini-toc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -14px 0 26px 58px; }
+.mini-toc .lbl { font-size: 12px; color: var(--text-muted); }
+.mini-toc a { font-size: 12.5px; padding: 3px 11px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg-soft); color: var(--text-body); }
+.mini-toc a:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+.chapter-note { font-size: 14px; color: var(--text-muted); }
+@media (max-width: 640px) {
+  .mini-toc { margin-left: 0; }
+  .fab-stack { right: 12px; bottom: 12px; }
+}
+@media print {
+  .topbar, .fab-stack, .toc-panel, .toc-mask, .progress, .mini-toc { display: none !important; }
+  .section { padding: 24px 0; }
+}
+@media (max-width: 860px) {
+  .hero-grid { grid-template-columns: 1fr; gap: 32px; }
+}
+@media (max-width: 640px) {
+  .grid2, .grid-auto, .hero-grid { grid-template-columns: 1fr; }
+  .hero { padding: 48px 0 40px; }
+  .section { padding: 48px 0; }
+  .section-sub { margin-left: 0; }
+  .topbar-inner { padding: 0 14px; gap: 8px; }
+  .wrap, .narrow { padding: 0 16px; }
+  .card { padding: 18px; }
+  .formula { font-size: 12px; }
+}
+</style>
+</head>
+<body>
+
+<div class="progress" id="progress"></div>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">有源阻尼<span>算法介绍</span></div>
+    <nav class="nav" id="nav">
+      <a href="#c0">00 导读</a>
+      <a href="#c1">01 为什么阻尼</a>
+      <a href="#c2">02 虚拟电阻</a>
+      <a href="#c3">03 两条路线</a>
+      <a href="#c4">04 延时/正负阻尼</a>
+      <a href="#c5">05 工程代码</a>
+      <a href="#c6">06 整定调试</a>
+      <a href="#c7">07 自测</a>
+      <a href="#c8">附 数学地基</a>
+    </nav>
+    <button class="theme-btn" id="themeBtn" type="button">切换深浅</button>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="hero-kicker">430 kW 三电平 PCS · 零基础到源码</span>
+      <h1>有源阻尼算法<br><em>不装电阻，也能压住谐振</em></h1>
+      <p class="hero-lead">这份教程从一个弹簧秋千的直觉讲起，一步步推到 LCL 滤波器的谐振方程、电压型与电流型两条路线，最后把你提供的 430 kW PCS 工程代码逐行拆开。不需要预先学过现代控制理论，会看加减乘除和基本电路就能跟上。全文按「先懂名词 → 原理 → 两条路线 → 延时与正负阻尼 → 拆你的代码 → 整定调试 → 自测」七章走一条主线，数学地基集中放在附录，随用随查。</p>
+      <div class="hero-quote"><strong>一句话结论：</strong>有源阻尼是测一个电压或电流，用算法算出补偿量叠加到电压给定上，在控制里"造"出一只不发热的虚拟阻尼电阻，把 LCL 谐振尖峰压平，50 Hz 基波几乎不受影响。</div>
+    </div>
+    <div class="hero-card">
+      <div class="hero-card-title">这份工程里的关键数字</div>
+      <div class="kv"><span class="k">中断周期 Ts</span><span class="v">100 µs（10 kHz）</span></div>
+      <div class="kv"><span class="k">逆变侧电感 Ls</span><span class="v">140 µH</span></div>
+      <div class="kv"><span class="k">电网侧电感 Lg</span><span class="v">200 µH</span></div>
+      <div class="kv"><span class="k">差分增益 a0</span><span class="v">0.25</span></div>
+      <div class="kv"><span class="k">等效电感 a0·Ts</span><span class="v">25 µH</span></div>
+      <div class="kv"><span class="k">正阻尼上限 fs/6（CCFB）</span><span class="v">1667 Hz</span></div>
+      <div class="kv"><span class="k">正阻尼上限 fs/4（一拍差分）</span><span class="v">2500 Hz</span></div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="section" id="c0">
+  <div class="narrow">
+    <div class="section-head"><span class="section-num">00</span><h2>先把三个名词弄明白</h2></div>
+    <p class="section-sub">别急着看公式，先把"谐振"和"阻尼"在脑子里建立画面。</p>
+
+    <div class="grid2">
+      <div class="card">
+        <h3 style="margin-top:0">谐振是什么</h3>
+        <p>想象一个秋千：你每隔固定时间推一下，如果推的节奏正好和它自己摆动的节奏一样，越推越高，这就是<strong>谐振</strong>。电路里电感和电容会互相"交换能量"——电感存磁场能、电容存电场能，一来一回，就形成固定频率的自激振荡，叫 <strong>LC 谐振</strong>。</p>
+        <p>秋千如果没摩擦会一直荡下去；电路如果没电阻，谐振点理论上会无限放大。这就是 LCL 滤波器那个"尖峰"。</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">阻尼是什么</h3>
+        <p><strong>阻尼 = 把振荡能量消耗掉的力量</strong>。秋千的摩擦、空气阻力就是阻尼；电路里的<strong>电阻</strong>就是阻尼——电流流过电阻变成热，振荡就慢慢平息。</p>
+        <p>所谓<strong>有源阻尼</strong>，就是不真的串电阻，而是让控制算法"假装"有一个电阻存在：测到振荡相关的电压/电流，算出应该施加的反作用电压，通过 PWM 输出去抵消这个振荡。</p>
+      </div>
+    </div>
+
+    <div class="callout callout-info"><strong>为什么大功率 PCS 非用 LCL 不可？</strong> 同样的开关谐波抑制效果，单个 L 电感需要做得很大很贵；LCL 用两个小电感加一个电容，高频衰减达到 −60 dB/dec，体积和成本都低得多。代价就是多出一个必须处理掉的谐振峰。</div>
+
+    <h3>本教程的路线</h3>
+    <div class="steps">
+      <div class="step"><h4>01 为什么必须阻尼</h4><p>推导出 LCL 为什么天生带一个无阻尼的谐振峰、极点为什么落在虚轴上，以及为什么真加电阻在 430 kW 下不可行。</p></div>
+      <div class="step"><h4>02 虚拟电阻的思想</h4><p>看控制算法怎么在特征方程里"凭空"长出阻尼项。</p></div>
+      <div class="step"><h4>03 两条路线：电压型与电流型</h4><p>CCFB、VOC、CVDAD 等方法的公式与优缺点；<strong>3.4 单独把你工程里的一拍差分从头推一遍</strong>。</p></div>
+      <div class="step"><h4>04 数字延时与正 / 负阻尼</h4><p>f_s/6 与 f_s/4 两个边界怎么来的，什么情况会从"压振"变成"助振"。</p></div>
+      <div class="step"><h4>05 拆开你的工程代码</h4><p>逐行读反汇编还原的 C 函数、100 µs 中断流程和参数链路。</p></div>
+      <div class="step"><h4>06 工程要点与整定调试</h4><p>六个实战坑、整定六步法，以及能自己拖滑块的时域阶跃实验（加与不加、Kp 大与小）。</p></div>
+      <div class="step"><h4>07 自测与术语</h4><p>三道题检验是不是真懂了；术语速查表随时回查。</p></div>
+    </div>
+    <div class="callout callout-info"><strong>怎么读：</strong>时间紧就只走主线 01 → 02 → 03.4 → 05；想自己动手调参，补齐 04 与 06；被公式卡住（拉普拉斯、相量、极点）直接翻到 <a href="#c8">附录 A 数学地基</a>，那里把每条工具单独拆开讲，正文默认你知道结论。右下角「目录」按钮可随时跳到任意小节。</div>
+
+  </div>
+</section>
+
+<section class="section" id="c1">
+  <div class="narrow">
+    <div class="section-head"><span class="section-num">01</span><h2>为什么非加阻尼不可</h2></div>
+    <p class="section-sub">从电感方程与拉普拉斯出发，每一步都拆开讲，不跳步；用到的四条地基在 <a href="#c8">附录 A</a>，忘了随时回查。</p>
+
+    <h3>1.1 三种滤波器的对比</h3>
+    <div class="table-wrap"><table>
+      <tr><th>拓扑</th><th>阶数</th><th>有无谐振</th><th>工程取舍</th></tr>
+      <tr><td>单 L</td><td>一阶</td><td>无</td><td>稳定简单，但同样谐波指标下电感巨大、笨重</td></tr>
+      <tr><td>LC</td><td>二阶</td><td>有</td><td>电容直接并在桥臂上，电流环动态差</td></tr>
+      <tr><td><strong>LCL</strong></td><td>三阶</td><td><strong>有，且尖锐</strong></td><td>高频衰减 −60 dB/dec，大功率 PCS 主流选择</td></tr>
+    </table></div>
+
+    <h3>1.2 LCL 的电路和变量</h3>
+    <div class="chart-box" style="margin:18px 0">
+      <svg role="img" viewBox="0 0 680 250" width="100%" xmlns="http://www.w3.org/2000/svg">
+        <title>LCL 滤波器单相等效电路</title>
+        <desc>逆变电压经 L1、并联电容 C、网侧电感 L2 与电网电感 Lg 连接到电网电压，标注三路电流。</desc>
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+        <line x1="84" y1="100" x2="160" y2="100" stroke="var(--text)" stroke-width="1.4" fill="none"/>
+        <path d="M160 100 q 8.75 -20 17.5 0 q 8.75 -20 17.5 0 q 8.75 -20 17.5 0 q 8.75 -20 17.5 0" fill="none" stroke="var(--text)" stroke-width="1.4"/>
+        <line x1="230" y1="100" x2="360" y2="100" stroke="var(--text)" stroke-width="1.4" fill="none"/>
+        <path d="M360 100 q 8.75 -20 17.5 0 q 8.75 -20 17.5 0 q 8.75 -20 17.5 0 q 8.75 -20 17.5 0" fill="none" stroke="var(--text)" stroke-width="1.4"/>
+        <line x1="430" y1="100" x2="445" y2="100" stroke="var(--text)" stroke-width="1.4" fill="none"/>
+        <line x1="530" y1="100" x2="566" y2="100" stroke="var(--text)" stroke-width="1.4" fill="none"/>
+        <circle cx="70" cy="100" r="14" fill="var(--surface)" stroke="var(--text)" stroke-width="1.4"/>
+        <line x1="70" y1="114" x2="70" y2="142" stroke="var(--text)" stroke-width="1.4"/>
+        <line x1="60" y1="142" x2="80" y2="142" stroke="var(--text)" stroke-width="1.4"/>
+        <line x1="64" y1="147" x2="76" y2="147" stroke="var(--text)" stroke-width="1.4"/>
+        <circle cx="580" cy="100" r="14" fill="var(--surface)" stroke="var(--text)" stroke-width="1.4"/>
+        <line x1="580" y1="114" x2="580" y2="142" stroke="var(--text)" stroke-width="1.4"/>
+        <line x1="570" y1="142" x2="590" y2="142" stroke="var(--text)" stroke-width="1.4"/>
+        <line x1="574" y1="147" x2="586" y2="147" stroke="var(--text)" stroke-width="1.4"/>
+        <circle cx="290" cy="100" r="3.5" fill="var(--accent3)"/>
+        <line x1="290" y1="100" x2="290" y2="158" stroke="var(--accent3)" stroke-width="1.8"/>
+        <line x1="276" y1="158" x2="304" y2="158" stroke="var(--accent3)" stroke-width="2"/>
+        <line x1="276" y1="166" x2="304" y2="166" stroke="var(--accent3)" stroke-width="2"/>
+        <line x1="290" y1="166" x2="290" y2="188" stroke="var(--accent3)" stroke-width="1.8"/>
+        <line x1="278" y1="188" x2="302" y2="188" stroke="var(--accent3)" stroke-width="1.4"/>
+        <line x1="282" y1="193" x2="298" y2="193" stroke="var(--accent3)" stroke-width="1.4"/>
+        <rect x="445" y="83" width="85" height="34" rx="6" fill="none" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="4 3"/>
+        <text x="487" y="100" fill="var(--text)" font-size="13" text-anchor="middle" dominant-baseline="central">Lg</text>
+        <line x1="175" y1="72" x2="212" y2="72" stroke="var(--accent)" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+        <line x1="375" y1="72" x2="412" y2="72" stroke="var(--accent)" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+        <line x1="312" y1="122" x2="312" y2="148" stroke="var(--accent3)" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+        <text x="194" y="60" fill="var(--text)" font-size="12" text-anchor="middle">i1（逆变侧）</text>
+        <text x="394" y="60" fill="var(--text)" font-size="12" text-anchor="middle">i2（网侧）</text>
+        <text x="330" y="140" fill="var(--text)" font-size="12" text-anchor="middle">iC</text>
+        <text x="70" y="70" fill="var(--text)" font-size="13" text-anchor="middle">u_inv</text>
+        <text x="580" y="70" fill="var(--text)" font-size="13" text-anchor="middle">u_g</text>
+        <text x="195" y="132" fill="var(--text)" font-size="13" text-anchor="middle">L1 = Ls</text>
+        <text x="325" y="168" fill="var(--text)" font-size="13" text-anchor="middle">C</text>
+        <text x="395" y="132" fill="var(--text)" font-size="13" text-anchor="middle">L2</text>
+        <text x="340" y="222" fill="var(--text-muted)" font-size="12" text-anchor="middle">KCL 节点关系：i1 = iC + i2　｜　电容关系：iC = C · duC/dt</text>
+      </svg>
+    </div>
+    <p>后面推导只用到四条"地基"：电感电容方程、拉普拉斯变换、KVL / KCL、复数与相量。没接触过可以先看 <a href="#c8">附录 A 数学地基</a>；也可以先跟着正文读，遇到不认识的符号再回去查。</p>
+
+    <h3>1.3 先把符号和方向定死</h3>
+    <p>推导最容易出错的地方不是公式，是符号。下面四个约定全篇统一：</p>
+    <div class="table-wrap"><table>
+      <tr><th>约定</th><th>具体写法</th><th>为什么</th></tr>
+      <tr><td>网侧电感合并</td><td><code>L_T = L2 + Lg</code></td><td>滤波器网侧电感 <code>L2</code> 与电网等效电感 <code>Lg</code> 串在同一条支路上，中间没有分叉，可当作一只电感</td></tr>
+      <tr><td>电流正方向</td><td><code>i1</code> 向右、<code>i2</code> 向右、<code>iC</code> 向下</td><td>与 1.2 电路图箭头一致；<code>i1</code> 在电容节点分成 <code>iC</code> 和 <code>i2</code> 两路</td></tr>
+      <tr><td>电压参考点</td><td><code>u_inv</code>、<code>u_C</code>、<code>u_g</code> 都相对同一个交流参考点</td><td>单相等效电路里可以统一取下方导线为参考</td></tr>
+      <tr><td>电网电压置零</td><td>令 <code>u_g = 0</code></td><td>求的是"<code>u_inv → i2</code>"这条通道（滤波器自身会不会振荡），故把另一个独立源 <code>u_g</code> 短路置零；<strong>不是电网真的没电压</strong>，电网扰动可另算一条通道</td></tr>
+    </table></div>
+
+    <h4>专门解释：为什么可以把 u_g 假设成 0？</h4>
+    <p>初学者最容易卡在这一句。先说结论：<strong>不是"电网真的没电压"，也不是"电网不重要"，而是求单输入传递函数时按叠加定理把另一个独立输入置零。</strong></p>
+    <p>不置零 <code>u_g</code> 时，把四步方程完整解出来，并网电流其实是<strong>两个独立输入叠加</strong>的结果：</p>
+    <div class="formula left">i2(s) = <span class="hl">[ 1 / D(s) ]</span> · u_inv(s) − <span class="hl2">[ (1 + L1·C·s²) / D(s) ]</span> · u_g(s)<br>D(s) = L1·L_T·C·s³ + (L1 + L_T)·s</div>
+    <p>这张式子暴露了两个关键事实：</p>
+    <div class="steps">
+      <div class="step"><h4>u_g 只出现在分子，不出现在分母</h4><p>分母 <code>D(s)</code> 只由 <code>L1、L_T、C</code> 决定，谐振频率 <code>ω_r</code>、阻尼比 <code>ζ</code>、极点位置全写在分母里，<strong>与电网电压大小毫无关系</strong>。所以令 <code>u_g = 0</code> 不会改变谐振频率，也不会改变阻尼特性，只是把式子砍成只剩 <code>u_inv → i2</code> 这一条通道，方便推导。</p></div>
+      <div class="step"><h4>求哪条通道，就把另一路置零</h4><p>按叠加定理：求 <code>G1 = i2/u_inv</code> 时令 <code>u_g = 0</code>（电压源短路接地）；反过来，若要求 <code>G2 = i2/u_g</code>，就令 <code>u_inv = 0</code>。置零是"分离通道"的操作，不是评判谁重要。教程图里电网节点画成接地符号，就是"先把 <code>u_g</code> 这一路拿掉"，不代表现场电网短路。</p></div>
+      <div class="step"><h4>物理直觉：秋千的固有频率与推不推无关</h4><p>把 LCL 谐振想成荡秋千：秋千自身的固有频率由绳长（对应 <code>L1、L_T、C</code>）决定，跟有没有人推（<code>u_g</code>）无关；推多大只决定荡多高。若秋千没有阻尼（<code>ζ = 0</code>），恰好按固有频率推就会越荡越高。有源阻尼改的是秋千本身（分母的 <code>s²</code> 项），所以研究它时把外力拿掉最干净。</p></div>
+    </div>
+    <div class="callout callout-info"><strong>分工一句话：</strong><code>u_inv</code> 是你通过 PWM <strong>能控制的量</strong>（有源阻尼就加在它上面去改分母）；<code>u_g</code> 是<strong>不可控的外部扰动</strong>，只能被动承受或用前馈抵消。判断振荡/设计有源阻尼 → 看 <code>D(s)</code>（可令 <code>u_g=0</code>）；判断电网扰动对电流的影响 → 看 <code>G2</code>（必须保留 <code>u_g</code>）。</div>
+    <div class="table-wrap"><table>
+      <tr><th>什么时候不能令 u_g = 0</th><th>原因</th></tr>
+      <tr><td>电网背景谐波 / 电压不平衡引起电流畸变</td><td>扰动源就是 <code>u_g</code>，要算 <code>i2/u_g</code></td></tr>
+      <tr><td>PCC 电压前馈（PVFF）抑制电网扰动</td><td>要验证前馈把 <code>G2</code> 抵消了多少</td></tr>
+      <tr><td>弱电网、电压跌落 / 穿越期间电流冲击</td><td><code>u_g</code> 大幅变化，直接决定电流应力</td></tr>
+      <tr><td>并网导纳、阻抗比稳定判据</td><td>要同时看逆变器输出阻抗与电网阻抗的交互</td></tr>
+    </table></div>
+
+    <h3>1.4 四步逐行推导（重点：① 那一行怎么来的）</h3>
+    <p>先从电容节点往电网看，只取网侧这一小段回路：</p>
+    <div class="chart-box" style="margin:18px 0">
+      <svg role="img" viewBox="0 0 680 185" width="100%" xmlns="http://www.w3.org/2000/svg">
+        <title>网侧电感回路与基尔霍夫电压定律</title>
+        <desc>电容节点电压 u_C 经网侧电感 L_T 接到置零的电网，电流 i2 从电容流向电网，由 KVL 得 u_C = L_T·s·i2。</desc>
+        <defs><marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+        <line x1="90" y1="92" x2="262" y2="92" stroke="var(--text)" stroke-width="1.5" fill="none"/>
+        <circle cx="90" cy="92" r="4" fill="var(--accent)"/>
+        <path d="M262 92 a11 11 0 0 1 22 0 a11 11 0 0 1 22 0 a11 11 0 0 1 22 0 a11 11 0 0 1 22 0" fill="none" stroke="var(--accent)" stroke-width="2"/>
+        <line x1="350" y1="92" x2="490" y2="92" stroke="var(--text)" stroke-width="1.5" fill="none"/>
+        <line x1="490" y1="92" x2="490" y2="114" stroke="var(--text)" stroke-width="1.5" fill="none"/>
+        <line x1="474" y1="114" x2="506" y2="114" stroke="var(--text)" stroke-width="1.5" fill="none"/>
+        <line x1="480" y1="120" x2="500" y2="120" stroke="var(--text)" stroke-width="1.5" fill="none"/>
+        <line x1="486" y1="126" x2="494" y2="126" stroke="var(--text)" stroke-width="1.5" fill="none"/>
+        <line x1="380" y1="68" x2="446" y2="68" stroke="var(--accent)" stroke-width="1.6" fill="none" marker-end="url(#ah2)"/>
+        <text x="413" y="56" fill="var(--text)" font-size="12" text-anchor="middle">i2</text>
+        <text x="90" y="56" fill="var(--text)" font-size="13" text-anchor="middle">电容节点 u_C</text>
+        <text x="306" y="56" fill="var(--text)" font-size="13" text-anchor="middle">L_T = L2 + Lg</text>
+        <text x="490" y="148" fill="var(--text-muted)" font-size="12" text-anchor="middle">电网置零 u_g = 0（短路）</text>
+        <text x="340" y="172" fill="var(--text-muted)" font-size="12" text-anchor="middle">KVL：u_C − u_g = L_T · di2/dt</text>
+      </svg>
+    </div>
+
+    <div class="steps">
+      <div class="step">
+        <h4>① 网侧电感：u_C = L_T · s · i2（你截图问的那一行）</h4>
+        <p>沿上面这段回路列 KVL：从电容节点出发，先经过电感 <code>L_T</code>，再到达电网节点。因为 <code>i2</code> 的正方向是"从电容流向电网"，电感上的电压降就是 <code>L_T · di2/dt</code>，而两端电位差是 <code>u_C − u_g</code>。于是时域方程为：</p>
+        <div class="formula left">u_C(t) − u_g(t) = L_T · di2(t)/dt</div>
+        <p>按约定令 <code>u_g = 0</code>，再套地基二把 <code>di2/dt</code> 换成 <code>s · i2</code>：</p>
+        <div class="formula left">u_C = L_T · s · i2　<span class="hl">（这就是图中那一行）</span></div>
+        <p><strong>顺手做个量纲自检</strong>：<code>s</code> 相当于 <code>jω</code>，单位 1/s；<code>L</code> 单位 H = Ω·s；所以 <code>s·L_T</code> 的单位是 Ω（就是感抗 <code>ωL_T</code>），再乘电流 <code>i2</code>（A）得到 V，和左边 <code>u_C</code> 一致。数值上若 <code>L_T = 340 µH</code>、<code>i2</code> 是 50 Hz / 10 A 正弦，则 <code>|u_C| = 2π·50·340e−6·10 ≈ 1.07 V</code>——量级合理，说明式子没写反。</p>
+        <div class="callout callout-warn"><strong>符号提醒</strong>：如果某本教材把 <code>i2</code> 的正方向取成"从电网流向电容"，KVL 会写成 <code>u_C − u_g = −L_T s i2</code>，多一个负号。只要全篇方向自洽，最终的谐振频率、阻尼比结论完全不变。</div>
+      </div>
+      <div class="step">
+        <h4>② 电容电流：i_C = C · s · u_C = C · L_T · s² · i2</h4>
+        <p>套地基一的电容关系，再套地基二把 <code>du_C/dt</code> 换成 <code>s · u_C</code>，最后把 ① 的 <code>u_C = L_T s i2</code> 代进去：</p>
+        <div class="formula left">i_C = C · s · u_C = C · s · (L_T · s · i2) = <span class="hl">C · L_T · s² · i2</span></div>
+        <p><strong>为什么冒出 s²？</strong>因为串联了两级微分：电流先经电感积分成电压（① 的 <code>s</code>），电压再经电容微分回电流（② 的又一个 <code>s</code>）。电感与电容一来一回，这正是 LC 二阶谐振的根源。</p>
+      </div>
+      <div class="step">
+        <h4>③ 节点 KCL：i1 = i2 + i_C = (1 + C·L_T·s²) · i2</h4>
+        <p>看电容接入的那个节点：<code>i1</code> 流进来，分成往下流过电容的 <code>i_C</code> 和继续流向电网的 <code>i2</code>。按电流守恒：</p>
+        <div class="formula left">i1 = i2 + i_C = i2 + C·L_T·s²·i2 = <span class="hl">(1 + C·L_T·s²)·i2</span></div>
+      </div>
+      <div class="step">
+        <h4>④ 逆变侧电感：u_inv = u_C + L1·s·i1</h4>
+        <p>再沿逆变侧回路列 KVL：逆变器输出电压 <code>u_inv</code> 要同时撑起电容电压 <code>u_C</code> 和 <code>L1</code> 上的压降 <code>L1·s·i1</code>：</p>
+        <div class="formula left">u_inv = u_C + L1 · s · i1</div>
+        <p>把 ① 的 <code>u_C</code> 和 ③ 的 <code>i1</code> 全部代入，逐项展开：</p>
+        <div class="formula left">u_inv = L_T·s·i2 + L1·s·(1 + C·L_T·s²)·i2<br>= L_T·s·i2 + L1·s·i2 + <span class="hl">L1·L_T·C·s³·i2</span><br>= [ <span class="hl">L1·L_T·C·s³</span> + (L1 + L_T)·s ] · i2</div>
+        <p>最后一步只是把两个一次项 <code>L_T·s·i2</code> 和 <code>L1·s·i2</code> 合并成 <code>(L1+L_T)·s·i2</code>——物理上也合理：<code>L1</code> 和 <code>L_T</code> 在基波下就是串联的两只电感。</p>
+      </div>
+    </div>
+
+    <h4>整理成传递函数，看清"阻尼项去哪了"</h4>
+    <p>把 ④ 两边同除以 <code>u_inv</code>，再把分母里的公因子 <code>L1·L_T·C·s</code> 提出来：</p>
+    <div class="formula left">i2(s) / u_inv(s) = 1 / <span class="hl">[ L1·L_T·C·s³ + (L1+L_T)·s ]</span><br>= 1 / [ L1·L_T·C·s · (s² + (L1+L_T)/(L1·L_T·C)) ]</div>
+    <p>令括号里那个常数等于 <code>ω_r²</code>，就得到谐振角频率；和标准三阶特征式 <code>s³ + 2ζω_r·s² + ω_r²·s</code> 对照：</p>
+    <div class="formula boxeq">ω_r = √[ (L1 + L_T) / (L1 · L_T · C) ]　　f_res = ω_r / (2π)</div>
+    <p><strong>关键就在分母的 s² 项：它根本不存在，也就是系数为 0。</strong>由 <code>2ζω_r = 0</code> 得阻尼比 <code>ζ = 0</code>，三个极点是 <code>0</code> 和一对纯虚数 <code>±jω_r</code>——没有实部，意味着振荡一旦被激起就永不衰减。翻译成人话：滤波器在 <code>f_res</code> 上把一个极小的激励放大到极大，相位还突然跳 −180°。电流环一碰上这个尖峰，很容易直接振荡失控。更麻烦的是 <code>Lg</code>（电网阻抗）不是常数，变压器、线路长短一变，<code>f_res</code> 就跟着漂移，参数固定的控制器很难处处稳。</p>
+
+    <details>
+      <summary>四行速查版（推完一遍后回来复习用）</summary>
+      <div class="detail-body">
+        <div class="formula left">① 网侧电感：u_C = L_T · s · i2</div>
+        <div class="formula left">② 电容电流：i_C = C · s · u_C = C · L_T · s² · i2</div>
+        <div class="formula left">③ 节点 KCL：i1 = i2 + i_C = (1 + C·L_T·s²) · i2</div>
+        <div class="formula left">④ 逆变侧电感：u_inv = u_C + L1·s·i1 = [L1·L_T·C·s³ + (L1 + L_T)·s] · i2</div>
+      </div>
+    </details>
+
+    <h3>1.5 从分母到极点与阻尼比：把"ζ = 0"讲透</h3>
+    <p>上面说"<code>s²</code> 项不存在 → 阻尼比为 0 → 永不衰减"，这句话背后其实是一整套极点理论。分四步说明，以后看任何闭环特征方程都能用同一套方法判断。</p>
+
+    <div class="steps">
+      <div class="step"><h4>① 极点是什么，为什么它决定会不会振荡</h4><p>把传递函数写成 <code>N(s)/D(s)</code>，令 <code>D(s) = 0</code> 解出的根就是<strong>极点</strong>。物理意义：即使没有外加输入，系统自己被扰动一下之后的<strong>自由响应</strong>就是这些极点对应的指数项之和：</p>
+      <div class="formula left">y_free(t) = Σ C_k · e^(s_k·t)　，其中 s_k = σ_k + jω_k<br>⇒ e^(s_k·t) = <span class="hl">e^(σ_k·t)</span> · [ cos(ω_k·t) + j sin(ω_k·t) ]</div>
+      <p>一眼看出分工：<strong>实部 σ 管幅值</strong>（σ&lt;0 指数衰减、σ=0 不增不减、σ&gt;0 指数发散）；<strong>虚部 ω 管振荡频率</strong>（ω=0 不振荡、ω≠0 以 ω 振荡）。所以<strong>稳定性只看极点的实部是不是都为负</strong>。</p></div>
+
+      <div class="step"><h4>② 把 LCL 的分母因式分解，极点直接出来</h4><p>把 <code>D(s)=L1·L_T·C·s³+(L1+L_T)·s</code> 除以 <code>L1·L_T·C</code>，并提取公因子 <code>s</code>：</p>
+      <div class="formula left">D(s) / (L1·L_T·C) = s³ + [(L1+L_T)/(L1·L_T·C)]·s = s·(s² + ω_r²)</div>
+      <p>于是三个极点是 <code>s₁ = 0</code>（纯积分，对应无阻尼回路的直流通道）和 <code>s₂,₃ = ±jω_r</code>。后两个的实部 <code>σ = 0</code>、虚部 <code>ω = ±ω_r</code>，代入上面的自由响应就是 <code>cos(ω_r t)</code> 和 <code>sin(ω_r t)</code>——<strong>等幅正弦振荡，被激起后永不衰减</strong>。这就是谐振尖峰在时域里的真身。</p></div>
+
+      <div class="step"><h4>③ 标准二阶形式：阻尼比 ζ 到底是哪一项</h4><p>控制理论里把振荡环节统一写成标准式，解出极点：</p>
+      <div class="formula left">s² + 2ζω_n·s + ω_n² = 0　⇒　s = <span class="hl">−ζω_n</span> ± j<span class="hl2">ω_n√(1−ζ²)</span> = −σ ± jω_d</div>
+      <p>其中 <code>ω_n</code> 是自然频率，<code>ζ</code> 是阻尼比。实部 <code>−ζω_n</code> 就是衰减率，虚部 <code>ω_d</code> 是实际振荡频率；响应长成 <code>e^(−ζω_n t)·cos(ω_d t)</code>，即<strong>振荡幅度按指数衰减</strong>。把三阶的 LCL 标准式 <code>s³ + 2ζω_r·s² + ω_r²·s</code> 与我们的 <code>s³ + ω_r²·s</code> 对比：</p>
+      <div class="formula left">2ζω_r = 0　⇒　<span class="hl">ζ = 0</span>　⇒　σ = 0，极点贴在虚轴上</div>
+      <p>只要给分母补出任何一个正的 <code>s²</code> 项（无源并联电阻、或有源反馈造出的虚拟电阻），<code>2ζω_r</code> 就大于 0，极点实部变负、从虚轴<strong>向左半平面移动</strong>，振荡开始衰减，伯德图上的尖峰随之被压平。</p></div>
+      <div class="step"><h4>④ 不同 ζ 的直观表现</h4><p>ζ 越大衰减越快，但代价是反馈增益越大、噪声越敏感，所以工程上不是越大越好：</p>
+      <div class="table-wrap"><table>
+        <tr><th>阻尼比 ζ</th><th>极点位置</th><th>时域表现</th><th>工程含义</th></tr>
+        <tr><td>0</td><td>正好在虚轴 <code>±jω_r</code></td><td>等幅振荡，永不衰减</td><td>裸 LCL，谐振峰无限尖</td></tr>
+        <tr><td>0.1</td><td>左半平面，离虚轴很近</td><td>振荡很多周期才慢慢消掉</td><td>阻尼不足，电网阻抗一变就容易出问题</td></tr>
+        <tr><td><strong>0.3 ~ 0.7</strong></td><td>左半平面适中</td><td>一两个周期内衰减，超调可控</td><td><strong>常用整定区间</strong>，兼顾抑振与噪声</td></tr>
+        <tr><td>1</td><td>两个相等负实根</td><td>临界阻尼，不振荡、最快无超调</td><td>需要较大的反馈增益</td></tr>
+        <tr><td>&gt; 1</td><td>两个不等负实根</td><td>过阻尼，无振荡但偏慢</td><td>增益过大，噪声与延时风险上升</td></tr>
+      </table></div>
+      </div>
+    </div>
+
+    <div class="chart-box" style="margin:18px 0">
+      <svg role="img" viewBox="0 0 680 230" width="100%" xmlns="http://www.w3.org/2000/svg">
+        <title>s 平面上无阻尼与有阻尼极点的位置对比</title>
+        <desc>无阻尼时极点位于虚轴 ±jω_r，等幅振荡；加入阻尼后极点移入左半平面 −σ±jω_d，响应指数衰减。</desc>
+        <defs><marker id="ah5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+        <line x1="40" y1="115" x2="350" y2="115" stroke="var(--text)" stroke-width="1" fill="none"/>
+        <line x1="230" y1="25" x2="230" y2="205" stroke="var(--text)" stroke-width="1" fill="none"/>
+        <text x="356" y="119" fill="var(--text-muted)" font-size="12">实轴 σ</text>
+        <text x="240" y="30" fill="var(--text-muted)" font-size="12">虚轴 jω</text>
+        <circle cx="230" cy="55" r="6" fill="var(--viz-series-8)"/>
+        <circle cx="230" cy="175" r="6" fill="var(--viz-series-8)"/>
+        <text x="244" y="55" fill="var(--text)" font-size="12" dominant-baseline="central">+jω_r（无阻尼，σ=0）</text>
+        <text x="244" y="175" fill="var(--text)" font-size="12" dominant-baseline="central">−jω_r</text>
+        <circle cx="150" cy="72" r="6" fill="var(--viz-series-1)"/>
+        <circle cx="150" cy="158" r="6" fill="var(--viz-series-1)"/>
+        <text x="60" y="68" fill="var(--text)" font-size="12">加阻尼后</text>
+        <text x="60" y="86" fill="var(--text)" font-size="12">−σ + jω_d</text>
+        <text x="60" y="174" fill="var(--text)" font-size="12">−σ − jω_d</text>
+        <line x1="224" y1="57" x2="158" y2="70" stroke="var(--viz-series-1)" stroke-width="1.5" fill="none" marker-end="url(#ah5)"/>
+        <line x1="224" y1="173" x2="158" y2="160" stroke="var(--viz-series-1)" stroke-width="1.5" fill="none" marker-end="url(#ah5)"/>
+        <rect x="390" y="40" width="250" height="150" rx="8" fill="var(--surface)" stroke="var(--border)" stroke-width="0.5"/>
+        <text x="406" y="66" fill="var(--text)" font-size="14">对应时域波形</text>
+        <text x="406" y="94" fill="var(--text)" font-size="12">ζ = 0：e^(0)·cos(ω_r t)</text>
+        <text x="406" y="112" fill="var(--viz-series-8)" font-size="12">等幅振荡，峰永不降</text>
+        <text x="406" y="142" fill="var(--text)" font-size="12">ζ &gt; 0：e^(−σt)·cos(ω_d t)</text>
+        <text x="406" y="160" fill="var(--viz-series-1)" font-size="12">指数包络衰减，谐振峰压平</text>
+        <text x="406" y="180" fill="var(--text-muted)" font-size="12">σ = ζω_r 越大，衰减越快</text>
+      </svg>
+    </div>
+    <div class="callout callout-info"><strong>一句话把整条链串起来：</strong>四步电路推导 → 分母 <code>D(s)</code> → 因式分解得极点 <code>±jω_r</code>（实部 0）→ 自由响应不衰减 → 有源阻尼要做的，就是往分母里补一个正的 <code>s²</code> 项，把极点推到左半平面。</div>
+
+    <h3>1.6 无源阻尼为什么不行</h3>
+    <p>最直接的办法：并在电容上装一只电阻 <code>R_d</code>。此时分母多出一个 <code>s²</code> 项：</p>
+    <div class="formula left">L1·L_T·C·s³ + <span class="hl">(L1·L_T / R_d)·s²</span> + (L1+L_T)·s　　→　　ζ = 1 / (2·R_d·C·ω_r)</div>
+    <p>这个 <code>s²</code> 项就是阻尼，加了它谐振峰立刻被压平。但 430 kW / 690 V 的机子，相电压约 398 V，并联电阻要承受全部基波电压：</p>
+    <div class="formula">P<sub>3φ</sub> = 3 · U<sub>phase</sub>² / R_d</div>
+
+    <div class="lab">
+      <div class="lab-head"><span class="lab-title">动手算一下并联电阻的损耗</span><span class="lab-hint">拖动滑块看功率怎么爆掉</span></div>
+      <div class="controls">
+        <div class="ctrl"><label>相电压 U_phase <b id="lv">398 V</b></label><input id="sv" type="range" min="100" max="500" step="1" value="398"></div>
+        <div class="ctrl"><label>阻尼电阻 R_d <b id="lr">1.0 Ω</b></label><input id="sr" type="range" min="0.2" max="10" step="0.1" value="1.0"></div>
+      </div>
+      <div class="readout"><div class="m"><div class="l">三相电阻损耗</div><div class="n bad" id="lossOut">—</div></div><div class="m"><div class="l">占 430 kW 额定功率</div><div class="n" id="lossPct">—</div></div></div>
+    </div>
+    <p>零点几欧就要烧掉几十到上百千瓦，显然不可能。工程上无源阻尼一般改<strong>电容串联电阻</strong>（只流过基波电容电流，损耗几百瓦量级），但会削弱高频滤波效果、增加电容电压应力。<strong>有源阻尼的全部动机，就是不花这份损耗钱，用控制算法造出同样的阻尼效果。</strong></p>
+  </div>
+</section>
+
+<section class="section" id="c2">
+  <div class="narrow">
+    <div class="section-head"><span class="section-num">02</span><h2>核心思想：造一只虚拟电阻</h2></div>
+    <p class="section-sub">有源阻尼的"有源"两个字，就落在"测出来 → 算出来 → 加回去"。</p>
+
+    <div class="grid2">
+      <div class="card">
+        <h3 style="margin-top:0">无源：真装一只电阻</h3>
+        <p>在电容两端并联 <code>R_d</code>，谐振能量以热的形式真实消耗在电阻上。结构简单、可靠性高，但上面算过，大功率下损耗不可接受。</p>
+        <div class="formula">阻尼来自 <span class="hl">L1·L_T / R_d · s²</span></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">有源：用反馈"假装"有电阻</h3>
+        <p>测一个电压或电流，乘一个增益得到补偿电压 <code>u_ad</code>，叠加到调制给定上。电流并不流过任何真实电阻，因此<strong>不产生额外有功损耗</strong>。</p>
+        <div class="formula">u* = u_ctrl <span class="hl2">− u_ad</span>　→　方程里凭空长出 s² 项</div>
+      </div>
+    </div>
+
+    <h3>2.1 以电容电流反馈为例，看阻尼项怎么长出来</h3>
+    <p>取最经典的电流型方案：从电流环 PI 输出 <code>u_ctrl</code> 里减去与电容电流成正比的量，<code>K_c</code> 的单位是 V/A，也就是欧姆：</p>
+    <div class="formula boxeq">u_inv* = u_ctrl − <span class="hl">K_c · i_C</span></div>
+    <p>把 <code>i_C = C·L_T·s²·i2</code> 代进上一节的回路方程，移项后：</p>
+    <div class="formula left">u_ctrl = [ L1·L_T·C·s³ + <span class="hl">K_c·C·L_T·s²</span> + (L1+L_T)·s ] · i2</div>
+    <p>把它和并联电阻的特征多项式逐项对比：<code>L1·L_T/R_v = K_c·C·L_T</code>，立刻得到等效虚拟电阻：</p>
+    <div class="formula boxeq">R_v = <span class="hl">L1 / (K_c · C)</span>　　ζ = <span class="hl2">K_c / (2·L1·ω_r)</span></div>
+    <div class="callout callout-ok"><strong>整定就靠这一行：</strong>先按滤波器参数算出 <code>ω_r</code>，选一个目标阻尼比 <code>ζ</code>（常取 0.3~0.7），反推 <code>K_c = 2ζ·L1·ω_r</code>。工程里常把 <code>K_c</code> 称为"串联在电容支路的虚拟电阻"，把 <code>L1/(K_c·C)</code> 称为"并联在电容两端的虚拟电阻"——这是同一特征方程的两种等效电路视角，数值关系 <code>R_v · K_c = L1/C</code>。</div>
+    <p><strong>关键直觉：</strong>50 Hz 基波时电容电流很小，<code>K_c·i_C</code> 也小，几乎不影响电流跟踪；一到谐振频率，<code>i_C</code> 被放大，<code>K_c·i_C</code> 自动变大去压制它。它"只吃谐振，不吃基波"，这正是有源阻尼的精髓。</p>
+  </div>
+</section>
+
+<section class="section" id="c3">
+  <div class="narrow">
+    <div class="section-head"><span class="section-num">03</span><h2>电压型与电流型：两条路线，一个本质</h2></div>
+    <p class="section-sub">按反馈的状态量分类：采电流是电流型，采电压是电压型；<strong>3.4 单独把你工程用的一拍差分从头推一遍</strong>。</p>
+
+    <div class="table-wrap"><table>
+      <tr><th>类型</th><th>反馈量</th><th>典型控制律</th><th>特点</th><th>一句话</th></tr>
+      <tr><td><span class="tag a">电流型</span></td><td>电容电流 i_C</td><td class="mono">u* = u_ctrl − K_c·i_C</td><td>需额外一只电容电流霍尔；阻尼最干净、机理最纯，只需整定一个 <code>K_c</code>，噪声不放大；成本与接线多一路采样</td><td>最直接，比例环节就能阻尼</td></tr>
+      <tr><td><span class="tag a">电流型</span></td><td>逆变侧电流 i1 一拍差分</td><td class="mono">u_ad = a0·[i(k)−i(k−1)]</td><td>复用逆变侧电流霍尔，不加传感器；二阶差分简单，但高频放大采样噪声（<code>5 kHz</code> 处增益最大），受 <code>fs/6</code> 正阻尼边界限制；以虚拟电感为主、实部阻尼为辅，且符号依赖霍尔/PWM 极性需现场确认</td><td><strong>你笔记里的实现</strong>，等效虚拟电感</td></tr>
+      <tr><td><span class="tag b">电压型</span></td><td>电容电压 u_C</td><td class="mono">u* = u_ctrl − K_c·C·s/(1+s/ω_lp)·u_C</td><td>复用电压采样，不加传感器；纯微分会把高频噪声放大，必须串低通，而低通会带来相位滞后、削弱阻尼，正阻尼频带比 CCFB 窄</td><td>电压微分估计出电容电流</td></tr>
+      <tr><td><span class="tag b">电压型</span></td><td>电容电压高频分量</td><td class="mono">i_damp* = −u_{C,h}/R_v</td><td>只需电压采样；高通只取高频段，50 Hz 基波几乎不动；但注入点在电流给定，多用于电压型控制/微网离网，不直接套在并网电流环里，阻尼与电网阻抗有关</td><td>虚拟电导，多用于电压型 / 微网控制</td></tr>
+      <tr><td><span class="tag c">电压前馈</span></td><td>PCC / 电容电压</td><td class="mono">u* = ⋯ + K_ff·u_PCC</td><td>复用已有电压采样，零成本；主职是抑制电网背景谐波，附带的阻尼有限（正阻尼区约 <code>f &lt; fs/3</code>），一般叠在 CCFB 上做延时补偿，不单独当主阻尼用</td><td>本意抑制电网谐波，也自带阻尼</td></tr>
+    </table></div>
+
+    <h3>3.1 电流型有源阻尼</h3>
+    <p>除了上面推过的电容电流比例反馈（CCFB），还可以反馈逆变侧电感电流（ICFB）或网侧电流（GCFB），区别在于<strong>用哪个现成的霍尔传感器</strong>以及稳定范围不同：并网电流反馈 + 电容电流反馈组成的双环，在弱电网下稳定范围最广。</p>
+    <p>你笔记里那台机子用的是<strong>逆变侧电感电流一拍差分</strong>：</p>
+    <div class="formula boxeq">u_ad(k) = <span class="hl">a0 · [ i(k) − i(k−1) ]</span>　　a0 = 0.25</div>
+    <p>它的 Z 域传递函数是 <code>H(z) = a0(1 − z⁻¹)</code>。低频下近似为微分，等效电感 <code>L_ad = a0·Ts = 0.25 × 100 µs = 25 µH</code>；它改变等效 <code>L1</code>、移动谐振点，同时离散差分的相位非理想性和环路延时共同提供阻尼。严格说这是电流型中的<strong>"虚拟电感 / 电感电流微分"变体</strong>，和标准的电容电流比例反馈不是一回事，好处是复用已有电流霍尔、实现极简。</p>
+
+    <h3>3.2 电压型有源阻尼</h3>
+    <p>电压型的立足点只有一条物理关系：</p>
+    <div class="formula boxeq">i_C = C · du_C/dt</div>
+    <p>所以"测电流乘 <code>K_c</code>"和"测电压微分乘 <code>K_c·C</code>"理想情况下完全等价：</p>
+    <div class="formula left">u_ad = K_c·C · <span class="hl">s / (1 + s/ω_lp)</span> · u_C　≈　K_c·i_C　（当 ω_r ≪ ω_lp）</div>
+    <p>分母那个一阶低通是<strong>必须</strong>的：纯微分 <code>s</code> 会把采样噪声和开关纹波按频率无限放大，直接灌进 PWM。加了低通之后噪声被压住，但低通会在谐振频段引入相位滞后 <code>−arctan(ω_r/ω_lp)</code>，吃掉一部分阻尼相位，所以 <code>ω_lp</code> 一般要取到 <code>ω_r</code> 的 3~5 倍以上。</p>
+    <p>另一类电压型做法是<strong>虚拟电导 VOC</strong>：把电容电压经高通提取出谐振/谐波分量 <code>u_{C,h}</code>，除以虚拟电阻 <code>R_v</code> 后作为阻尼电流从电流给定中扣除，等效于在电容两端并联一只只作用于高频的电阻。这在电压型控制、下垂控制和离网微网里更常见。</p>
+
+    <h3>3.3 两种路线怎么选</h3>
+    <div class="table-wrap"><table>
+      <tr><th>维度</th><th>电流型</th><th>电压型</th></tr>
+      <tr><td>传感器</td><td>CCFB 要加电容电流霍尔；i1 型可复用</td><td>复用已有电容电压采样，不加传感器</td></tr>
+      <tr><td>实现复杂度</td><td>一个比例系数 <code>K_c</code>，最简</td><td>微分 + 低通，多一个转折频率要整定</td></tr>
+      <tr><td>高频噪声</td><td>电流噪声直接进 PWM，无微分放大</td><td>微分放大噪声，必须配低通</td></tr>
+      <tr><td>50 Hz 基波</td><td>比例反馈对基波电容电流有少量压降</td><td>微分/高通在 50 Hz 增益近 0，扰动更小</td></tr>
+      <tr><td>典型场景</td><td>并网电流环、大功率 PCS 主流</td><td>电压型控制、离网/微网、省传感器方案</td></tr>
+    </table></div>
+    <div class="callout callout-warn"><strong>术语小坑：</strong>少数资料把"电压型 / 电流型"按<strong>补偿量注入位置</strong>分（注入电压给定叫电压型、注入电流给定叫电流型），和按反馈量分的叫法不同。看文献时先确认作者的定义。另外"虚拟阻抗"是这一大类方法的统称。</div>    <h3>3.4 一拍差分：你工程里用的方法（完整推导）</h3>
+    <p>上面 3.1~3.3 是"标准做法"。你工程里的 <code>CtrActiveDamp.lib</code> 用的是电流型里的一个变体：<strong>逆变侧电流一拍差分</strong> <code>u_ad(k) = a0·[i1(k) − i1(k−1)]</code>。它不用电容电流传感器，所以值得单独一节，把来龙去脉、频率响应、为什么能阻尼、为什么书上只叫它"虚拟电感"全部推清楚。读完这节，再看第 05 章的代码就顺了。</p>
+
+    <h4>先回答：为什么测逆变侧电流 i1 也能阻尼</h4>
+    <p>标准理论常用电容电流反馈 <code>u_ad = −K_c·i_C</code>，但那要额外加一只电容电流霍尔。笔记里的实现直接拿已有的逆变侧电感电流 <code>i1</code> 做一拍差分，之所以可行，靠两条：</p>
+    <div class="steps">
+      <div class="step"><h5>① i1 里本来就带着谐振信息</h5><p>由节点 KCL <code>i1 = i2 + i_C = (1 + C·L_T·s²)·i2</code>。在谐振频率 <code>ω_r² = (L1+L_T)/(L1·L_T·C)</code> 处，电容电流与网侧电流之比是：</p>
+      <div class="formula left">|i_C| / |i2| = C·L_T·ω_r² = (L1 + L_T) / L1 = (140 + 340) / 140 <span class="hl">≈ 3.4</span></div>
+      <p>谐振点上电容里来回交换的电流比流进电网的电流大 3.4 倍（这正是"能量在 L 与 C 之间反复交换"的体现）。所以测 <code>i1</code> 基本就抓到了谐振的主导成分，不用额外传感器。</p></div>
+      <div class="step"><h5>② 一拍差分 ≈ 微分，开出一个"虚拟阻抗"</h5><p>差分电压与电流变化率成正比，等于给 <code>L1</code> 串了一只虚拟电感，同时离散差分自带的同相实部提供阻尼。把两项拆开看（<code>a0 = 0.25</code>、<code>Ts = 100 µs</code>、<code>f_res ≈ 1200 Hz</code>，此时 <code>ω_r·Ts = 0.754</code>）：</p>
+      <div class="table-wrap"><table>
+        <tr><th>分量</th><th>数值</th><th>物理作用</th></tr>
+        <tr><td>实部 <code>a0(1−cos ω_r Ts)</code></td><td><strong>0.068 Ω</strong></td><td>等效串联电阻，消耗谐振能量 → 压平谐振峰</td></tr>
+        <tr><td>虚部 <code>a0 sin ω_r Ts</code></td><td><strong>0.171 Ω</strong></td><td>等效感抗（≈ <code>ω_r·25 µH = 0.188 Ω</code>）→ 移动谐振点</td></tr>
+      </table></div>
+      <p>实部约为虚部的 40%，所以这个方法<strong>确实能阻尼，但不是纯虚拟电阻</strong>，而是"虚拟电感为主 + 离散差分实部提供阻尼 + 电流环与 PWM 延时共同作用"。因此它属于电流型里的<strong>虚拟电感 / 电感电流微分变体</strong>，和 <code>u_ad = −K_c·i_C</code> 不严格等价；反馈叠加的正负号受霍尔极性、电流方向、PWM 极性影响，必须现场给扰动确认（见 §5.5）。</p></div>
+    </div>
+
+    <h4>追问：既然实部才是阻尼，为什么教材 / 原理讲解里只说"虚拟电感"？</h4>
+    <p>这不是笔误，是<strong>连续域模型把实部这一项丢掉了</strong>。分三层看就明白：</p>
+    <div class="steps">
+      <div class="step"><h5>① 连续域里它根本不存在</h5>
+        <p>把一拍差分近似成微分：<code>a0·[i(k)−i(k−1)] ≈ a0·Ts·di/dt</code>，即 <code>H(s) = s·L_ad</code>，<strong>只剩一只电感</strong>。而纯电感不耗能，代回特征方程 <code>s²</code> 项系数还是 0（<code>ζ = 0</code>）——也就是说，"等效电感"这套说法<strong>自己解释不了这个算法为什么能稳定</strong>。</p>
+        <p>实部 <code>a0(1−cos ωTs)</code> 是把 <code>z = e^(jωTs)</code> 精确展开才冒出来的，量级 <code>a0·θ²/2</code>，当 <code>θ = ωTs → 0</code> 时按平方趋零，所以原理推导时习惯把它丢掉——但"可以忽略"这个前提只在低频成立。</p></div>
+      <div class="step"><h5>② 偏偏在谐振点上它一点也不小</h5>
+        <p>取 <code>a0 = 0.25 Ω</code>、<code>Ts = 100 µs</code>，实部 / 虚部随频率的变化：</p>
+        <div class="table-wrap"><table>
+          <tr><th>频率</th><th>θ = ωTs</th><th>实部 a0(1−cosθ)（阻尼）</th><th>虚部 a0·sinθ（移频）</th><th>实部占比</th></tr>
+          <tr><td>50 Hz</td><td>0.031</td><td>0.00012 Ω</td><td>0.0079 Ω</td><td>1.5%（几乎纯电感）</td></tr>
+          <tr><td>400 Hz</td><td>0.251</td><td>0.0079 Ω</td><td>0.062 Ω</td><td>12.6%</td></tr>
+          <tr><td><strong>1200 Hz（谐振点）</strong></td><td>0.754</td><td><strong>0.068 Ω</strong></td><td><strong>0.171 Ω</strong></td><td><strong>40%（不可忽略）</strong></td></tr>
+          <tr><td>3000 Hz</td><td>1.885</td><td>0.327 Ω</td><td>0.238 Ω</td><td>≈ 140%（实部反超）</td></tr>
+          <tr><td>5000 Hz</td><td>3.14</td><td>0.500 Ω</td><td>≈ 0</td><td>≈ 100%（纯电阻）</td></tr>
+        </table></div>
+        <p>所以<strong>"虚拟电感"只是低频外号</strong>：到谐振点，虚部负责把 <code>f_res</code> 往下挪（<code>L_ad = 25 µH</code> 只让 1200 → 1134 Hz），实部才是真正把尖峰压平的电阻性阻尼；频率再往上，它干脆变成一只电阻——这也是 5 kHz 附近放大采样噪声的根源。</p></div>
+      <div class="step"><h5>③ 文献为什么还叫它"虚拟电感"</h5>
+        <div class="table-wrap"><table>
+          <tr><th>原因</th><th>说明</th></tr>
+          <tr><td>建模停在连续域</td><td>一阶近似只剩 <code>s·L_ad</code>，分析自然写成"增大 L1、移动谐振点"</td></tr>
+          <tr><td>设计动机</td><td>初衷就是"不想真加大 L1（体积、损耗、成本），用控制造一只虚拟电感"，名字反映的是初衷</td></tr>
+          <tr><td>阻尼另起一节算</td><td>真正讨论阻尼时会把采样、延时、离散化一起放进来算，那是另一套推导，跟命名脱钩</td></tr>
+        </table></div>
+        <p>一句话：<strong>"虚拟电感"是这方法的名字和设计初衷，实部电阻是有限采样率下免费附带的阻尼</strong>。而且 <code>Ts</code> 越小（<code>a0·Ts</code> 越小），这份附赠阻尼也越小——这也解释了这类方法为什么对 <code>Ts</code> 和 <code>f_res</code> 的位置这么敏感。</p></div>
+    </div>
+
+    <div class="callout callout-info"><strong>一个实测证据（同样是阶跃仿真，看 30~40 ms 尾段振荡峰峰值）：</strong>把实部拿掉、只留等效电感（直接把 L1 从 140 µH 改成 165 µH，无任何损耗），振荡反而比不加阻尼更大——Kp=0.2 时：无阻尼 20.8 A → 纯电感 32.4 A → 完整差分 0.4 A。说明<strong>单靠移频救不了，压峰靠的是实部那 0.068 Ω</strong>。另外实部要形成正阻尼，前提是 a0 的符号跟电流 / PWM 极性对得上（见 §5.5）：符号反了，实部就是负电阻、直接助振。</div>
+
+    <h4>一拍差分的频率响应：五步拆开推（不跳步）</h4>
+    <p>下面的演示直接给出 <code>H(z) = a0(1 − z⁻¹)</code>，对零基础读者跳步太多。这五步把每个符号都交代清楚：</p>
+    <div class="steps">
+      <div class="step"><h5>第 1 步：z⁻¹ 就是"延时一拍"</h5><p>离散系统里第 <code>k</code> 次采样对应 <code>t = k·Ts</code>。定义 <code>z⁻¹·i(k) = i(k−1)</code>，于是差分就是 <code>(1 − z⁻¹)·i(k)</code>，两边除以输入得：</p>
+      <div class="formula left">u_ad(k) = a0·[i(k) − i(k−1)]　⟺　<span class="hl">H(z) = u_ad(k) / i(k) = a0(1 − z⁻¹)</span></div></div>
+      <div class="step"><h5>第 2 步：正弦稳态下把 z 换成 e^(jωTs)</h5><p><code>z</code> 域与 <code>s</code> 域的映射是 <code>z = e^(s·Ts)</code>；正弦稳态 <code>s = jω</code>，所以 <code>z = e^(jωTs)</code>、<code>z⁻¹ = e^(−jωTs)</code>。几何上：输入正弦波每过一个采样周期 <code>Ts</code> 相位前进 <code>θ = ωTs</code>，复平面上就是沿单位圆转过 <code>θ</code> 角；<code>z⁻¹</code> 是往回退 <code>θ</code> 角。</p></div>
+      <div class="step"><h5>第 3 步：欧拉公式拆成实部 + 虚部</h5><p>用 <code>e^(−jθ) = cosθ − j sinθ</code> 代入，令 <code>θ = ωTs</code>：</p>
+      <div class="formula left">H(jω) = a0[1 − e^(−jωTs)] = <span class="hl">a0(1 − cos ωTs)</span> + j<span class="hl2">a0 sin ωTs</span></div>
+      <p>把输入电流当作相位基准：实部与 <code>i1</code> <strong>同相</strong>，同相电压×电流是有功功率（耗能 → 电阻效果）；虚部多一个 <code>j</code>，即<strong>超前 90°</strong>，平均不耗能（只储放能 → 电感效果）。</p></div>
+      <div class="step"><h5>第 4 步：换成"幅值 + 相位"写法</h5><p>用半角公式 <code>1−cosθ = 2sin²(θ/2)</code>、<code>sinθ = 2sin(θ/2)cos(θ/2)</code> 提公因子：</p>
+      <div class="formula left">H = 2a0·sin(θ/2)·[sin(θ/2) + j cos(θ/2)] = <span class="hl">2a0·sin(ωTs/2) ∠(90° − ωTs/2)</span></div>
+      <p>几何上也一眼可见：单位圆上从 <code>e^(−jθ)</code> 指向 <code>1</code> 的那根弦，长度正是 <code>2sin(θ/2)</code>，方向角是 <code>90° − θ/2</code>。</p>
+      <div class="chart-box" style="margin:14px 0">
+        <svg role="img" viewBox="0 0 680 292" width="100%" xmlns="http://www.w3.org/2000/svg">
+          <title>单位圆上 1 减 e 的负 jωTs 的几何意义</title>
+          <desc>复平面单位圆上从 e^(-jθ) 指向 1 的弦，长度为 2sin(θ/2)，相位为 90°−θ/2。</desc>
+          <defs><marker id="ah3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+          <line x1="55" y1="110" x2="285" y2="110" stroke="var(--text)" stroke-width="1" fill="none"/>
+          <line x1="170" y1="30" x2="170" y2="215" stroke="var(--text)" stroke-width="1" fill="none"/>
+          <circle cx="170" cy="110" r="95" fill="none" stroke="var(--border)" stroke-width="1"/>
+          <circle cx="265" cy="110" r="4" fill="var(--accent)"/>
+          <circle cx="231" cy="183" r="4" fill="var(--accent)"/>
+          <line x1="170" y1="110" x2="231" y2="183" stroke="var(--accent)" stroke-width="1.2" fill="none"/>
+          <line x1="231" y1="183" x2="265" y2="110" stroke="var(--accent)" stroke-width="2" fill="none" marker-end="url(#ah3)"/>
+          <text x="272" y="100" fill="var(--text)" font-size="12">1</text>
+          <text x="200" y="196" fill="var(--text)" font-size="12">e^(−jθ)</text>
+          <text x="250" y="152" fill="var(--text)" font-size="12">1 − e^(−jθ)</text>
+          <text x="196" y="135" fill="var(--text-muted)" font-size="12">θ = ωTs</text>
+          <rect x="330" y="46" width="310" height="178" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="0.5"/>
+          <text x="348" y="72" fill="var(--text)" font-size="14">代入欧拉公式</text>
+          <text x="348" y="104" fill="var(--text)" font-size="12">e^(−jθ) = cosθ − j sinθ</text>
+          <text x="348" y="134" fill="var(--text)" font-size="12">1 − e^(−jθ) = (1−cosθ) + j sinθ</text>
+          <text x="348" y="164" fill="var(--text)" font-size="12">= 2 sin(θ/2) ∠(90° − θ/2)</text>
+          <text x="348" y="198" fill="var(--text-muted)" font-size="12">弦长 = 2sin(θ/2)，方向 = 90°−θ/2</text>
+          <rect x="40" y="232" width="600" height="40" rx="8" fill="var(--bg-soft)" stroke="var(--border)" stroke-width="0.5"/>
+          <text x="58" y="252" fill="var(--text)" font-size="12" dominant-baseline="central">θ ≪ 1 时 sin(θ/2) ≈ θ/2 ⇒ H ≈ a0·jωTs = s·(a0Ts) = s·Lad</text>
+        </svg>
+      </div>
+      </div>
+      <div class="step"><h5>第 5 步：低频小角近似 → 看出 25 µH 虚拟电感</h5><p>当 <code>θ = ωTs ≪ 1</code>（弧度）时 <code>sin(θ/2) ≈ θ/2</code>，于是：</p>
+      <div class="formula left">H(jω) ≈ 2a0·(ωTs/2)∠90° = jω·(a0Ts) = <span class="hl">s·L_ad</span>　　L_ad = a0·Ts = 25 µH</div>
+      <p>第 4 步已经拿到了精确的复数式 <code>H = 2a0·sin(θ/2) ∠(90° − θ/2)</code>（其中 <code>θ = ωTs</code>）。上面这一行看着跳得多，其实只是把它在低频下化简成“电感阻抗”的样子，一共<strong>四个动作</strong>：</p>
+      <div class="steps">
+        <div class="step"><h6>动作 ①：小角近似 —— 把 sin 换成角度</h6>
+        <p>条件：<code>θ = ωTs ≪ 1</code>（弧度），含义是“信号每过一个采样周期相位前进的角度很小”。此时幅值 <code>sin(θ/2) ≈ θ/2</code>，所以 <code>2a0·sin(θ/2) ≈ 2a0·(θ/2) = a0·θ = a0·ωTs</code>；相位上 <code>θ/2</code> 很小，<code>90° − θ/2 ≈ 90°</code>，只偏离直角一点点。近似只在低频成立，准不准看下面的对照表。</p></div>
+        <div class="step"><h6>动作 ②：∠90° 就是“乘 j”</h6>
+        <p>复数有极坐标 <code>r∠φ</code> 和直角坐标 <code>a + jb</code> 两种写法。<code>1∠90°</code> 是复平面上虚轴正方向的单位向量，由欧拉公式 <code>e^(j90°) = cos90° + j·sin90° = j</code>，所以 <code>r∠90° = j·r</code>：</p>
+        <div class="formula left">a0·ωTs ∠90° = j·(a0·ωTs)</div>
+        <p>物理含义：纯虚数代表电压与电流<strong>正交（超前 90°）</strong>，只在电感和电容之间来回储放能量、不做有功——正是<strong>电感</strong>的行为；落在实部（同相）才是电阻式的耗能阻尼。</p></div>
+        <div class="step"><h6>动作 ③：jω 换回 s</h6>
+        <p>拉普拉斯域里“微分”就是乘 <code>s</code>，看正弦稳态时 <code>s = jω</code>；反过来就是 <code>jω = s</code>。而 <code>a0·Ts</code> 是与频率无关的常数，于是 <code>jω·(a0Ts) = s·(a0Ts)</code>。这一步只是把“频率写法”换成“算子写法”，方便下一步和标准阻抗对照。</p></div>
+        <div class="step"><h6>动作 ④：认出电感阻抗，定出 L_ad = a0·Ts</h6>
+        <p>电感阻抗的标准形式是 <code>Z_L = sL</code>（正弦稳态 = <code>jωL</code>）。把 <code>s·(a0Ts)</code> 与它一比，它就是一个电感量为 <code>L_ad = a0·Ts</code> 的电感。量纲自检：<code>a0</code> 单位是 V/A = Ω，乘 <code>Ts</code>（秒）得 Ω·s = H（由 <code>ωL</code> 看：1/s × H = Ω）；数值 <code>0.25 Ω × 100 µs = 25 µH</code>。换回时域：<code>u_ad = sL_ad·i1</code> 即 <code>u_ad = L_ad·di1/dt</code>——这正是“虚拟电感”这个名字的由来。</p></div>
+      </div>
+      <p>把 <code>L_ad = 25 µH</code> 代回去：低频下这串差分 ≈ 给 <code>L1</code>（140 µH）串了一只约 18% 大小的小电感。用 <code>a0 = 0.25、Ts = 100 µs</code> 核对近似范围：</p>
+      <div class="table-wrap"><table>
+        <tr><th>频率</th><th>θ = ωTs</th><th>精确值 2a0·sin(θ/2)</th><th>近似值 a0·ωTs</th><th>说明</th></tr>
+        <tr><td>50 Hz</td><td>0.0314 rad</td><td>0.00785 V/A</td><td>0.00785 V/A</td><td>几乎无误差，基波不动（360 A 时约 2.8 V）</td></tr>
+        <tr><td>1200 Hz</td><td>0.754 rad</td><td>0.184 V/A</td><td>0.188 V/A</td><td>误差约 2.4%，近似仍可用</td></tr>
+        <tr><td>5 kHz</td><td>3.14 rad</td><td><strong>0.500 V/A</strong></td><td>0.785 V/A</td><td>近似失效，增益封顶在 <code>2a0</code>，噪声放大到最大</td></tr>
+      </table></div>
+      <p>记住：<strong>"25 µH 虚拟电感"只是低频近似</strong>——动作 ① 只保留了 <code>θ</code> 的一阶项，被丢掉的 <code>θ²</code> 项对应的正是实部 <code>a0(1−cos ωTs) ≈ a0θ²/2</code>。高频时真实增益被 <code>sin</code> 压到 <code>2a0</code>，实部反而越来越显著，此时再当它是纯电感就会看错。</p></div>
+    </div>
+
+    <h4>完整推导合订版：从 H(z) 一路推到 25 µH（可照着在纸上推）</h4>
+    <p>前面是拆开讲"每一步为什么成立"，这里把整条链合成一张表。每行只用一个公式，遮住右列就能自己复算一遍：</p>
+    <div class="formula left">已知：u_ad(k) = a0·[ i(k) − i(k−1) ]　　a0 = 0.25 Ω，Ts = 100 µs，θ = ωTs</div>
+    <div class="table-wrap"><table>
+      <tr><th>#</th><th>推导式</th><th>这一步用了什么</th></tr>
+      <tr><td>1</td><td>Z 域传递函数：<code>H(z) = u_ad / i = a0·(1 − z⁻¹)</code></td><td><code>z⁻¹</code> = 延时一拍，即 <code>z⁻¹·i(k) = i(k−1)</code></td></tr>
+      <tr><td>2</td><td>正弦稳态：<code>z = e^(jωTs)</code>，令 <code>θ = ωTs</code>，则 <code>H(jω) = a0·(1 − e^(−jθ)) = a0·[(1 − cosθ) + j·sinθ]</code></td><td>z 与 s 的关系 <code>z = e^(sTs)</code>，正弦稳态 <code>s = jω</code>；欧拉公式 <code>e^(−jθ) = cosθ − j·sinθ</code></td></tr>
+      <tr><td>3</td><td>实部 <code>R = a0·(1 − cosθ)</code>，虚部 <code>X = a0·sinθ</code></td><td>直角坐标 <code>a + jb</code>：实部同相（耗能阻尼），虚部超前 90°（储能电感）</td></tr>
+      <tr><td>4</td><td>提出公因子：<code>H = 2a0·sin(θ/2)·[sin(θ/2) + j·cos(θ/2)] = 2a0·sin(θ/2)·e^(j(90°−θ/2))</code>，即 <code>|H| = 2a0·sin(θ/2)</code>，<code>∠H = 90° − θ/2</code></td><td>半角公式 <code>1−cosθ = 2sin²(θ/2)</code>、<code>sinθ = 2sin(θ/2)cos(θ/2)</code>；<code>sin(θ/2) = cos(90°−θ/2)</code></td></tr>
+      <tr><td>5</td><td>低频 <code>θ ≪ 1</code>：<code>H ≈ a0·ωTs ∠90°</code></td><td>小角近似 <code>sin(θ/2) ≈ θ/2</code>、<code>90° − θ/2 ≈ 90°</code>（x 取弧度）</td></tr>
+      <tr><td>6</td><td><code>H ≈ j·a0·ωTs</code></td><td><code>e^(j90°) = cos90° + j·sin90° = j</code>，即 <code>r∠90° = j·r</code>；纯虚数 → 与电流正交 → 电感行为</td></tr>
+      <tr><td>7</td><td><code>H ≈ s·(a0Ts)</code></td><td>正弦稳态 <code>s = jω</code>，反过来 <code>jω = s</code>；<code>a0Ts</code> 与频率无关</td></tr>
+      <tr><td>8</td><td>对比 <code>Z_L = sL</code>：<code>L_ad = a0·Ts = 0.25 Ω × 100 µs = 25 µH</code></td><td>电感阻抗标准式；量纲 <code>Ω·s = H</code>；约为 <code>L1 = 140 µH</code> 的 18%</td></tr>
+      <tr><td>9</td><td>时域：<code>u_ad = −L_ad·di1/dt</code>（正阻尼接法）→ 等效 <code>L1 → L1 + L_ad</code></td><td><code>s</code> 就是微分算子：<code>sL·i ⇔ L·di/dt</code>。代码里写的是 <code>+a0·[i(k)−i(k−1)]</code>，符号对应 <code>L1 − L_ad</code>，是否反号由霍尔/PWM 极性决定，见 §5.5</td></tr>
+    </table></div>
+    <div class="callout callout-info"><p><strong>手推自检顺序</strong>：H(z) → 代 z = e^(jωTs) → 拆实部/虚部 → 半角公式成幅值相位 → 小角近似 → ∠90° = j → jω = s → 对比 sL。卡在哪一步，就回看上面「五步拆开推」对应那一段。注意第 5 行起才做低频近似，完整精确式始终是 <code>H(jω) = a0·[(1 − cosθ) + j·sinθ]</code>。</p></div>
+
+    <div class="lab">
+      <div class="lab-head"><span class="lab-title">一拍差分器的频率响应</span><span class="lab-hint">H(z) = a0(1 − z⁻¹)，拖动 a0 看幅值与相位</span></div>
+      <div class="controls">
+        <div class="ctrl"><label>差分增益 a0 <b id="la0">0.25</b></label><input id="sa0" type="range" min="0.02" max="0.50" step="0.01" value="0.25"></div>
+      </div>
+      <div class="chart-box"><canvas id="cvDiff" width="900" height="260" role="img" aria-label="一拍差分的幅频与相频曲线">幅值随频率线性上升，在奈奎斯特频率达到 2a0。</canvas></div>
+      <div class="readout">
+        <div class="m"><div class="l">等效电感 a0·Ts</div><div class="n" id="oLad">—</div></div>
+        <div class="m"><div class="l">50 Hz 增益 (360 A 时 u_ad)</div><div class="n" id="o50">—</div></div>
+        <div class="m"><div class="l">5 kHz 增益（噪声放大上限）</div><div class="n bad" id="o5k">—</div></div>
+      </div>
+    </div>
+    <p>低频时 <code>2sin(ωTs/2) ≈ ωTs</code>，所以 <code>u_ad ≈ a0·Ts·di/dt = jω·(a0·Ts)·i</code>——这就是笔记里"等效电感 25 µH"的来历：给出一个超前电流约 90°、幅值正比于频率的电压，正好能抵/加在电感压降 <code>Ls·di/dt</code> 上。但注意在 5 kHz（奈奎斯特频率）增益达到最大值 <code>2a0 = 0.5 V/A</code>，采样噪声也被放到最大，这就是调大 a0 之后开关噪声变大的原因。</p>
+
+
+  </div>
+</section>
+
+<section class="section" id="c4">
+  <div class="narrow">
+    <div class="section-head"><span class="section-num">04</span><h2>数字延时、正阻尼与负阻尼</h2></div>
+    <p class="section-sub">这是工程调试里最容易踩、也最致命的一个坑。下面的 f_s/6 以标准 CCFB（电容电流反馈）为例，一拍差分的边界见 §4.2。</p>
+    <h3>4.1 1.5Ts 延时与 f_s/6 天花板</h3>
+    <p>DSP 不是 instantaneous 的：采样 → 计算 → PWM 装载，会引入总延时约 <code>T_d ≈ 1.5·T_s</code>（1 个计算周期 + 0.5 个 PWM 周期）。反馈电压经过这段延时才真正作用到桥臂，等效虚拟电阻就不再是常数电阻，而是随频率变化的复阻抗：</p>
+    <div class="formula left">Z_eq(s) = [ L1 / (K_PWM·K_c·C) ] · e<sup>s·T_d</sup>　→　R_eq(ω) = R0 · cos(1.5·ω·T_s)</div>
+    <div class="callout callout-danger"><strong>正阻尼条件（标准电容电流反馈 CCFB）：</strong><code>R_eq &gt; 0 ⇔ f &lt; f_s / 6</code>。按你工程的 <code>f_s = 10 kHz</code>，正阻尼区只到 <strong>1667 Hz</strong>。谐振频率一旦越过它，虚拟电阻变成<strong>负阻尼</strong>，有源阻尼反而放大振荡；正好在 1667 Hz 时 <code>R_eq → ∞</code>，虚拟电阻支路近似开路，阻尼完全失效。<br><strong>注意：</strong>这条 <code>f_s/6</code> 是"信号本身无相位超前"的 CCFB 的边界；你工程里的一拍差分自带 90° 超前，边界不同，见下方 §4.2。</div>
+
+    <div class="lab">
+      <div class="lab-head"><span class="lab-title">交互演示：采样频率怎么决定正阻尼区</span><span class="lab-hint">拖动 fs，看曲线在 fs/6 处过零（以 CCFB 为例）</span></div>
+      <div class="controls">
+        <div class="ctrl"><label>采样频率 f_s <b id="lfs">10.0 kHz</b></label><input id="sfs" type="range" min="4" max="30" step="0.5" value="10"></div>
+        <div class="ctrl"><label>当前 LCL 谐振频率 f_res <b id="lfres">1200 Hz</b></label><input id="sfres" type="range" min="200" max="4000" step="50" value="1200"></div>
+      </div>
+      <div class="chart-box"><canvas id="cvDelay" width="900" height="280" role="img" aria-label="等效虚拟电阻实部随频率变化曲线">曲线在 fs/6 处由正转负。</canvas></div>
+      <div class="readout">
+        <div class="m"><div class="l">正阻尼边界 fs/6</div><div class="n" id="obound">—</div></div>
+        <div class="m"><div class="l">当前 f_res 处 Req / R0</div><div class="n" id="oreq">—</div></div>
+        <div class="m"><div class="l">阻尼性质</div><div class="n" id="ostate">—</div></div>
+      </div>
+    </div>
+    <p>弱电网时 <code>Lg</code> 增大把 <code>f_res</code> 往下拉，可能从负阻尼区漂回正阻尼区；但强/弱电网切换之间阻尼强度会大幅波动。设计时要保证 <code>Lg</code> 全变化范围内 <code>f_res &lt; f_s/6</code>（CCFB；一拍差分放宽到 <code>f_s/4</code>，见 §4.2），或者加延时补偿（全通滤波器、相位超前、电容电压前馈叠加等）。</p>
+    <h3>4.2 正阻尼与负阻尼：定义、判据与两种方法的边界</h3>
+    <p>前面一直用"正/负阻尼"这个词，这里把它说清楚。阻尼描述的是<strong>谐振能量被消耗还是被补充</strong>，不是"振荡快慢"。</p>
+    <div class="table-wrap"><table>
+      <tr><th>状态</th><th>等效电阻 R_eq</th><th>阻尼比 ζ</th><th>极点位置</th><th>时域表现</th></tr>
+      <tr><td><strong>正阻尼</strong></td><td>&gt; 0</td><td>&gt; 0</td><td>左半平面（实部 &lt; 0）</td><td>按 e^(−σt) <strong>衰减</strong></td></tr>
+      <tr><td><strong>零阻尼</strong></td><td>= 0</td><td>= 0</td><td>虚轴上</td><td><strong>等幅</strong>振荡，不增不减</td></tr>
+      <tr><td><strong>负阻尼</strong></td><td>&lt; 0</td><td>&lt; 0</td><td>右半平面（实部 &gt; 0）</td><td>按 e^(+σt) <strong>发散</strong></td></tr>
+    </table></div>
+    <p><strong>能量判据：</strong><code>P = I²·R_eq</code>。R_eq &gt; 0 时，谐振电流流过它，每周期把能量吃掉，振幅变小；R_eq &lt; 0 时，这个"负电阻"反过来往回路里灌能量，振幅越来越大；R_eq = 0 时不耗不灌，能量只在 L 和 C 之间来回倒手，振幅不变。</p>
+    <p><strong>数学判据：</strong>二阶特征方程 <code>s² + 2ζω_n·s + ω_n² = 0</code> 的根是 <code>s = −ζω_n ± jω_d</code>。实部 <code>−ζω_n</code> 决定衰减还是发散，虚部 <code>ω_d</code> 只决定振荡快慢。所以判断阻尼只看一件事：<strong>极点在虚轴的哪一侧</strong>。</p>
+    <div class="callout callout-info"><strong>和"虚拟电感"接上：</strong>虚拟电感只改虚部（移频），属于<strong>零阻尼</strong>，它不压峰。上一节把 L1 从 140 µH 真换成 165 µH 反而更差，就是这个道理。</div>
+
+    <h4>正负阻尼由什么决定（对照你工程的参数）</h4>
+    <div class="table-wrap"><table>
+      <tr><th>因素</th><th>正阻尼条件</th><th>变负阻尼的情形</th></tr>
+      <tr><td><strong>反馈符号（现场接线）</strong></td><td>霍尔方向、电流正方向、PWM 极性三者对齐，使 u_ad 真正抵消电容电流</td><td>任何一处反了：a0 有效值为负，反馈信号整体反号 180° → 全频段负阻尼</td></tr>
+      <tr><td><strong>延时（相位旋转）</strong></td><td>1.5Ts 延时把反馈旋转 1.5ωTs；标准 CCFB 要求 1.5ωTs &lt; 90° ⇒ f &lt; fs/6</td><td>f &gt; fs/6（标准 CCFB）</td></tr>
+      <tr><td><strong>一拍差分自带的 90° 超前</strong></td><td>信号本身相位 90°−θ/2，含延时后总相位 90°−2θ，实部 ∝ sin2θ，正阻尼区到 θ &lt; 90° 即 <strong>f &lt; fs/4 = 2500 Hz</strong></td><td>2500~5000 Hz 之间 sin2θ &lt; 0 → 负阻尼</td></tr>
+      <tr><td><strong>电流环 Kp</strong></td><td>不提供阻尼，只把环路增益推高</td><td>Kp 大 → 带宽靠近或越过谐振点，阻尼不足被暴露成等幅、发散振荡</td></tr>
+    </table></div>
+    <p><strong>你的工作点</strong>（f_res = 1200 Hz，θ = 0.754 rad = 43.2°）：差分的 |H| = 0.184 Ω、相位 68.4°，延时旋转 64.8° 后总相位只剩 3.6°，有效电阻 ≈ 0.184 Ω 几乎全同相——正阻尼且接近最大（sin 2θ ≈ 0.998）。</p>
+    <div class="callout callout-warn"><strong>更正一个数：</strong>前面 §3.4 里"实部 0.068 Ω"是<strong>不含延时</strong>时 H 自身的实部；计入 1.5Ts 延时后，有效实部是 0.184 Ω。两个数都不算错，但闭环稳定性要看含延时的那个——1200 Hz 附近阻尼最强，正是因为延时刚好把 68° 的超前转回接近同相。</div>
+
+    <h4>装置上怎么判断当前是正还是负</h4>
+    <div class="steps">
+      <div class="step"><h4>看阶跃后的谐振分量</h4><p>给电流环一个阶跃或已知方向的扰动，看 1200 Hz 附近的谐振分量是衰减还是越振越大；增大 a0 若振幅变小，符号就是对的。</p></div>
+      <div class="step"><h4>扫频看闭环阻抗</h4><p>扫频测闭环输出阻抗：实部 &gt; 0 是正阻尼，&lt; 0 是负阻尼。</p></div>
+      <div class="step"><h4>警惕"越加越糟"</h4><p>符号接反的典型现象：a0 从小到大，谐振不是被压住而是更剧烈——<strong>负阻尼是"助振"，不是"没效果"</strong>。</p></div>
+    </div>
+    <div class="callout callout-danger"><strong>一句话：</strong>正阻尼是谐振能量被吸走（极点左半平面），负阻尼是控制器自己往谐振里灌能量（极点右半平面）。fs/6（CCFB）或 fs/4（一拍差分）只是延时相位转到 90° 时变号的点；<strong>符号接反则全频段无条件变负</strong>。</div>
+
+  </div>
+</section>
+
+<section class="section" id="c5">
+  <div class="narrow">
+    <div class="section-head"><span class="section-num">05</span><h2>拆开你提供的工程程序</h2></div>
+    <p class="section-sub">全部依据笔记中对 <code>CtrActiveDamp.lib</code> 的反汇编核对，逐行对应到 C28x 指令。</p>
+    <p class="chapter-note">一拍差分<strong>为什么能阻尼、频率响应怎么推</strong>，已在 <a href="#c3">§3.4</a> 讲完；本章只按代码执行顺序读：结构体 → 核心函数 → 100 µs 中断流程 → 参数链路 → 符号问题。</p>
+
+    <div class="callout callout-info"><strong>先记住这一句：</strong>lib 里真正执行的只有 <code>f_a0</code> 这一个参数，做 d/q/0 三轴各自独立的一拍差分；<code>f_a1</code>、<code>f_b1</code> 虽然赋值了，但汇编里<strong>从未读取</strong>。</div>
+
+    <h3>5.1 结构体内存布局（C28x 下 float32 占 2 个 16-bit word）</h3>
+    <div class="table-wrap"><table>
+      <tr><th>字偏移</th><th>字段名</th><th>作用</th></tr>
+      <tr><td class="mono">0x00</td><td class="mono">f_a0</td><td><span class="tag a">参数</span> 差分增益，默认 0.25，唯一真正生效的参数</td></tr>
+      <tr><td class="mono">0x02 / 0x04</td><td class="mono">f_a1 / f_b1</td><td>早期一阶高通 IIR 遗留，<strong>未使用</strong></td></tr>
+      <tr><td class="mono">0x06 / 0x08 / 0x0A</td><td class="mono">f_IL3S2R_DirectAxis / QuadAxis / Zero</td><td><span class="tag b">输入</span> d / q / 0 轴电感电流 (A)</td></tr>
+      <tr><td class="mono">0x0C / 0x0E / 0x10</td><td class="mono">f_IL3S2R_*_Last</td><td><span class="tag c">状态</span> 上一拍电流</td></tr>
+      <tr><td class="mono">0x12 / 0x14 / 0x16</td><td class="mono">f_SPWM2R3S_DirectAxis / QuadAxis / Zero</td><td><span class="tag a">输出</span> d / q / 0 轴阻尼补偿电压 (V)；0 轴未接入给定</td></tr>
+    </table></div>
+
+    <h3>5.2 核心函数：Alg_Int_CtrActiveDamp</h3>
+    <p>反汇编 <code>.text 0x35~0x65</code> 共 49 条指令，等价 C 代码如下（注释按初学者视角补全）：</p>
+    <div class="code-wrap">
+      <div class="code-head"><span><span class="dot"></span>Alg_CtrActiveDamp.c · 反汇编还原</span><span>100 µs 调用一次</span></div>
+<pre><span class="kw">void</span> <span class="fn">Alg_Int_CtrActiveDamp</span>(AD_AxisTransDef *p)
+{
+    <span class="cm">/* 唯一使用的参数：a0 = 0.25；f_a1 / f_b1 全程未被读取 */</span>
+    <span class="kw">float32</span> a0 = p-&gt;f_a0;
+
+<span class="hl">    /* ① d 轴：本拍电流 − 上一拍电流 = 一拍差分（近似 di/dt × Ts） */</span>
+    <span class="kw">float32</span> di_d = p-&gt;f_IL3S2R_DirectAxis - p-&gt;f_IL3S2R_DirectAxis_Last;
+    p-&gt;f_SPWM2R3S_DirectAxis = a0 * di_d;          <span class="cm">/* 输出 u_ad,d，单位 V */</span>
+
+<span class="hl">    /* ② q 轴：完全相同的运算，三轴互相独立，共用同一个 a0 */</span>
+    <span class="kw">float32</span> di_q = p-&gt;f_IL3S2R_QuadAxis - p-&gt;f_IL3S2R_QuadAxis_Last;
+    p-&gt;f_SPWM2R3S_QuadAxis = a0 * di_q;            <span class="cm">/* 输出 u_ad,q */</span>
+
+    <span class="cm">/* ③ 0 轴：同样计算，但 Alg_CtrlLoop.c:892~897 的接入行被注释，实际没用 */</span>
+    <span class="kw">float32</span> di_0 = p-&gt;f_IL3S2R_Zero - p-&gt;f_IL3S2R_Zero_Last;
+    p-&gt;f_SPWM2R3S_Zero = a0 * di_0;
+
+<span class="hl">    /* ④ 关键顺序：先算完差分，再更新 _Last，否则差分恒为 0 */</span>
+    p-&gt;f_IL3S2R_DirectAxis_Last = p-&gt;f_IL3S2R_DirectAxis;
+    p-&gt;f_IL3S2R_QuadAxis_Last   = p-&gt;f_IL3S2R_QuadAxis;
+    p-&gt;f_IL3S2R_Zero_Last       = p-&gt;f_IL3S2R_Zero;
+}</pre>
+    </div>
+    <p>对应的汇编关键几条（C28x 下 <code>*+XAR4[N]</code> 的 N 是 16-bit word 偏移，<code>float32</code> 占 2 个 word）：<code>0x35~0x3A</code> 取 d 轴本拍/上拍做 <code>SUBF32</code>；<code>0x3C~0x3F</code> 取 <code>[0x00]</code> 的 <code>a0</code> 做 <code>MPYF32</code>；<code>0x40~0x42</code> 写回 <code>[0x12]</code>；<code>0x43~0x50</code> 同样处理 q 轴；<code>0x51~0x56</code> 更新上一拍；<code>0x57~0x64</code> 处理 0 轴。</p>
+
+    <details>
+      <summary>重置函数 InitActiveDamp_Reset（.text 0x16~0x34）</summary>
+      <div class="detail-body">
+        <div class="code-wrap"><div class="code-head"><span>状态复位 · 模式切换 / 停机时调用</span></div>
+<pre><span class="kw">void</span> <span class="fn">InitActiveDamp_Reset</span>(AD_AxisTransDef *p)
+{
+    <span class="cm">/* 清零 9 个状态量：输入 3 + 上一拍 3 + 输出 3 */</span>
+    <span class="cm">/* 不清零 f_a0 / f_a1 / f_b1，参数保留 */</span>
+    p-&gt;f_IL3S2R_DirectAxis = p-&gt;f_IL3S2R_QuadAxis = p-&gt;f_IL3S2R_Zero = <span class="nu">0</span>;
+    p-&gt;f_IL3S2R_DirectAxis_Last = p-&gt;f_IL3S2R_QuadAxis_Last = p-&gt;f_IL3S2R_Zero_Last = <span class="nu">0</span>;
+    p-&gt;f_SPWM2R3S_DirectAxis = p-&gt;f_SPWM2R3S_QuadAxis = p-&gt;f_SPWM2R3S_Zero = <span class="nu">0</span>;
+}</pre></div>
+        <p style="margin:0">为什么必须复位？如果上一拍还留着非零历史值，模式切换瞬间会差分出一个 <code>a0·Δi</code> 的大电压脉冲直接打到 PWM 上。</p>
+      </div>
+    </details>
+
+    <h3>5.3 100 µs 中断内的完整执行流程</h3>
+    <div class="steps">
+      <div class="step"><h4>ADC 采样换算</h4><p><code>Dat_AdcModule.c:84~86, 352~364</code>：En_InvIa1/Ib1/Ic1 等 → <code>f_GridIa1..Ic2</code>（单位 A）。</p></div>
+      <div class="step"><h4>3S/2R 坐标变换</h4><p><code>Dat_AdcModule.c:350, 357, 364</code>：用锁相角把三相电流变成 d/q/0 轴，存进 <code>st_IL3S2R</code> / <code>st_IL3S2R2</code>。注意阻尼取的是补偿电容电流<strong>之前</strong>的电感电流。</p></div>
+      <div class="step"><h4>送进阻尼结构体</h4><p><code>Alg_CtrlLoop.c:525~527, 541~543</code>：<code>st_AD_AxT2R3S.f_IL3S2R_* = st_IL3S2R.f_*</code>（注释写"基于逆变电压"但那行被注释，实际喂的是电流）。</p></div>
+      <div class="step"><h4>状态复位判断</h4><p><code>Alg_CtrlLoop.c:641~644</code>（模式切换）与 <code>1004~1007</code>（停机初始化）调用 <code>InitActiveDamp_Reset()</code>。</p></div>
+      <div class="step"><h4>一拍差分计算</h4><p><code>Alg_CtrlLoop.c:773 / 775</code>：分别对桥臂 1、桥臂 2 调用 <code>Alg_Int_CtrActiveDamp()</code>。</p></div>
+      <div class="step"><h4>叠加到 d/q 电压给定</h4><p><code>Alg_CtrlLoop.c:790~831</code>：三种前馈模式都叠加 <code>u_ad,d</code> / <code>u_ad,q</code>；VSG 离网分支 <code>:783~787</code> 不走这一支，<strong>没有阻尼项</strong>。</p></div>
+      <div class="step"><h4>2R/3S + 零序注入 → PWM</h4><p><code>Alg_PwmModule()</code> 拆分 CMPA/CMPB，输出 12 路 ePWM 驱动。</p></div>
+    </div>
+
+    <details>
+      <summary>展开并网、双电流环、带通前馈模式下的完整电压给定表达式</summary>
+      <div class="detail-body">
+        <div class="formula left">u<sub>d1</sub>* = u<sub>g,d</sub><sup>BP</sup> + PI(I<sub>ref</sub>/2 − i<sub>d1</sub>) + Rep(i<sub>d1</sub>) − ½·ω<sub>s</sub>L<sub>s</sub>·i<sub>q</sub> + <span class="hl">a0·[i<sub>d1</sub>(k) − i<sub>d1</sub>(k−1)]</span></div>
+        <div class="formula left">u<sub>q1</sub>* = u<sub>g,q</sub><sup>BP</sup> + PI(I<sub>qref</sub>/2 − i<sub>q1</sub>) + Rep(i<sub>q1</sub>) + ½·ω<sub>s</sub>L<sub>s</sub>·i<sub>d</sub> + <span class="hl">a0·[i<sub>q1</sub>(k) − i<sub>q1</sub>(k−1)]</span></div>
+        <p style="margin:0">第二组桥臂把下标 1 换成 2，两组共享前馈与解耦项 <code>wLs = f_ws·(Ls180 + Lg)</code>（<code>:781</code>）。</p>
+      </div>
+    </details>
+
+    <h3>5.4 参数从哪里来：全链路追踪</h3>
+    <div class="table-wrap"><table>
+      <tr><th>环节</th><th>位置</th><th>内容</th></tr>
+      <tr><td>EEPROM 默认值</td><td class="mono">Dat_Eeprom.h:1068~1070</td><td>a0 = 0x09C4 = 2500 → <strong>0.2500</strong>；a1 = 0xF6A0 → −0.2400；b1 = 0xF8B5 → −0.1867</td></tr>
+      <tr><td>在线修改</td><td class="mono">Dat_RS485.h:1107~1109</td><td>RS485 地址 <code>0x050B / 0x050C / 0x050D</code>（int16 × 10⁻⁴）</td></tr>
+      <tr><td>读 EEPROM 换算</td><td class="mono">Dat_Eeprom.c:505~507</td><td><code>f_ActiveDamp_a0 = i16_ActiveDamp_a0 * 0.0001f</code></td></tr>
+      <tr><td>在线改写换算</td><td class="mono">Dat_RS485.c:1376~1378</td><td>同上</td></tr>
+      <tr><td>送进阻尼结构体</td><td class="mono">App_Init.c:358~364</td><td><code>f_a0 = 0.25</code>；<code>f_a1 = −0.24</code>；<code>f_b1 = f_ActiveDamp_b1*0.01f</code>；两组结构体相同</td></tr>
+      <tr><td>调试观测点</td><td class="mono">Alg_CtrlLoop.c:801</td><td><code>f_Cpu2ToCpu1_Test1 = st_AD_AxT2R3S.f_SPWM2R3S_DirectAxis</code>（d 轴输出送 CPU1 观测）</td></tr>
+    </table></div>
+
+    <div class="callout callout-info"><strong>为什么有 a1 / b1 却不用？</strong> <code>a0=0.25, a1=−0.24, b1=−0.001867</code> 明显对应早期设计的一阶高通 IIR：<code>H(z) = (a0 + a1·z⁻¹) / (1 + b1·z⁻¹)</code>，零点 0.96 对应约 65 Hz 转折，DC 增益约 0.01，用来阻断基波。后来 lib 简化成纯差分 <code>a0(1 − z⁻¹)</code>（相当于强制 <code>a1 = −a0, b1 = 0</code>，DC 增益严格为 0），但参数表和初始化代码保留至今。<code>App_Init.c:355~357</code> 还留着 <code>a0*0.4f</code> 的注释行，是早期把增益压到 0.1 的痕迹。<strong>调试时改 0x050C / 0x050D 不会有任何效果，只有 0x050B 真正影响发波。</strong></div>
+
+    <h3>5.5 关于"加号"的符号问题</h3>
+    <p>代码里 <code>u_ad</code> 是<strong>直接加</strong>到电压给定上。按标准并网电压方程 <code>Ls·di/dt = u_inv − u_g − ⋯</code>，正号叠加对应等效电感 <code>Ls − a0·Ts = 140 − 25 = 115 µH</code>；若霍尔电流正方向定义为"电网流入变流器"，符号关系反转，等效为增加电感/提供正阻尼。<strong>现场判断：</strong>给一个已知方向的电流阶跃，看叠加前后谐振峰是变大还是变小；若谐振被放大，把 <code>i16_ActiveDamp_a0</code> 改负号即可，RS485 <code>0x050B</code> 可在线改，不用重新烧写。符号取反后等效电阻变成负值，就是 §4.2 说的<strong>负阻尼</strong>（越加越振），不是"没效果"。</p>
+
+    <details>
+      <summary>附录：同 lib 内未启用的虚拟阻抗函数 Alg_CtrVirtualImpedance（死代码）</summary>
+      <div class="detail-body">
+        <p><code>.text 0x66~0xc3</code>，全工程无调用（<code>st_VR_AxT2R3S</code> 及复位函数均被注释）。公式值得对照学习：</p>
+        <div class="formula left">k2 = Ts / (R_v·Ts + 2L_v)　　k1 = (R_v·Ts − 2L_v) / (R_v·Ts + 2L_v)</div>
+        <div class="formula left">u(k) = clamp( k2·[i(k)+i(k−1)] − k1·u(k−1), ±u_lim )　，　i(k−1) ← i(k)</div>
+        <div class="formula left">U(z)/I(z) = k2(1+z⁻¹)/(1+k1·z⁻¹) = <span class="hl">1 / (R_v + s·L_v)</span>　（Tustin 变换）</div>
+        <p style="margin:0">即一阶惯性环节，时间常数 <code>L_v/R_v</code>。注释里的原始参数为 <code>R_v = 0.01 Ω</code>、<code>L_v = 300 µH</code>，转折频率约 5.3 Hz。这是"虚拟阻抗"而非电阻阻尼的另一个分支。</p>
+      </div>
+    </details>
+  </div>
+</section>
+
+<section class="section" id="c6">
+  <div class="narrow">
+    <div class="section-head"><span class="section-num">06</span><h2>工程要点、整定与调试</h2></div>
+    <p class="section-sub">六个实战坑、整定六步法，以及能拖滑块的时域阶跃实验。</p>
+    <h3>6.1 六个容易踩的坑</h3>
+    <div class="grid2">
+      <div class="card"><h4 style="margin-top:0">1. 0 轴算了但没用</h4><p><code>f_SPWM2R3S_Zero</code> 在 lib 里正常输出，但 <code>Alg_CtrlLoop.c:892~897</code> 相关赋值全被注释，实际只有 d/q 两轴进入电压给定。</p></div>
+      <div class="card"><h4 style="margin-top:0">2. 双环各取各的电流</h4><p>环 1 取 <code>st_IL3S2R</code>、环 2 取 <code>st_IL3S2R2</code>。若 A1/A2 霍尔极性不一致，两路阻尼项反向，会助推桥臂间环流。</p></div>
+      <div class="card"><h4 style="margin-top:0">3. 差分放大采样噪声</h4><p>5 kHz 处 <code>|H| = 2a0 = 0.5 V/A</code> 为最大。若谐振抑住但开关噪声变大，下调 <code>i16_ActiveDamp_a0</code>（例如 <code>0x0190 = 400 → 0.04</code>）。</p></div>
+      <div class="card"><h4 style="margin-top:0">4. 复位绝对不能省</h4><p>非零历史值在模式切换首拍会差分出 <code>a0·Δi</code> 的冲击，所以 <code>:641 / :1004</code> 专门调 <code>InitActiveDamp_Reset()</code>。</p></div>
+      <div class="card"><h4 style="margin-top:0">5. VSG 离网分支无阻尼</h4><p><code>:783~787</code> 直接给 <code>f_EVsg</code> 与 <code>st_Pid_VsgUq</code>，没有 <code>u_ad</code> 项。可能因为离网无电网阻抗谐振，或该工况尚未完善。</p></div>
+      <div class="card"><h4 style="margin-top:0">6. a1 / b1 是摆设</h4><p>改 RS485 <code>0x050C / 0x050D</code> 毫无效果，只有 <code>0x050B (a0)</code> 影响发波。别在这两个参数上浪费调试时间。</p></div>
+    </div>
+
+    <h3>6.2 基础整定六步法</h3>
+    <div class="steps">
+      <div class="step"><h4>算谐振范围</h4><p>用 <code>f_res = (1/2π)√[(L1+L2+Lg)/(L1(L2+Lg)C)]</code>，把 <code>Lg</code> 的上下限都算一遍。</p></div>
+      <div class="step"><h4>过延时关口</h4><p>确认 <code>f_res,max &lt; f_s/6</code>（标准 CCFB；一拍差分放宽到 <code>f_s/4</code>）；10 kHz 时分别是 1667 Hz / 2500 Hz，超了要改滤波器参数或加延时补偿。</p></div>
+      <div class="step"><h4>选目标阻尼比</h4><p><code>ζ</code> 取 0.3~0.7：越大谐振峰越平，但增益越大、噪声越重。</p></div>
+      <div class="step"><h4>反推反馈系数</h4><p>电流型 CCFB 用 <code>K_c = 2ζL1ω_r</code>；电压型取 <code>K_v = K_c·C</code>，低通 <code>ω_lp ≥ 3~5ω_r</code>。</p></div>
+      <div class="step"><h4>离散化并扫参</h4><p>一拍差分或 Tustin 离散，扫 <code>Lg</code> 看闭环伯德图与阶跃，确认全范围正阻尼。</p></div>
+      <div class="step"><h4>现场核方向</h4><p>给已知方向电流扰动，看谐振峰变大还是变小；反了就把增益取负。</p></div>
+    </div>        <h3>6.3 交互实验：加与不加、Kp 大与小（时域阶跃对比）</h3>
+    <p>§3.4 看的是频率响应，这里直接看<strong>时域波形</strong>：给并网电流 <code>i2</code> 一个 0 → 100 A 的指令阶跃，看它多久贴住指令、会不会在谐振频率附近荡起来。模型是单相等效 LCL（<code>L1 = 140 µH、C = 177 µF、L_T = 340 µH</code>，即 <code>f_res = 1200 Hz</code>），采样 10 kHz，计算 + PWM 总延时取 <code>1.5Ts</code>，PI 的零点固定在 30 Hz（<code>Ki = Kp·2π·30</code>）。</p>
+    <div class="lab">
+      <div class="lab-head"><span class="lab-title">并网电流 i2 的阶跃响应</span><span class="lab-hint">实线 = 当前 a0，虚线 = a0 = 0（无阻尼对照）</span></div>
+      <div class="controls">
+        <div class="ctrl"><label>电流环比例增益 Kp <b id="lkp">0.20</b> Ω</label><input id="skp" type="range" min="0.10" max="0.90" step="0.05" value="0.20"></div>
+        <div class="ctrl"><label>有源阻尼系数 a0（0 = 不加） <b id="lka">0.25</b> Ω</label><input id="ska" type="range" min="0" max="0.50" step="0.01" value="0.25"></div>
+      </div>
+      <div class="chart-box"><canvas id="cvStep" width="900" height="280" role="img" aria-label="并网电流阶跃响应：有阻尼与无阻尼对比">并网电流阶跃响应曲线。</canvas></div>
+      <div class="table-wrap" style="margin:12px 0 0"><table>
+        <tr><th>工况</th><th>超调量</th><th>尾段振荡（最后 10 ms 峰峰值）</th><th>判定</th></tr>
+        <tr><td>有阻尼（当前 a0）</td><td id="ovAd">—</td><td id="rpAd">—</td><td id="stAd">—</td></tr>
+        <tr><td>无阻尼对照（a0 = 0）</td><td id="ovNo">—</td><td id="rpNo">—</td><td id="stNo">—</td></tr>
+      </table></div>
+    </div>
+    <p id="stepNote">—</p>
+    <div class="callout callout-info"><p><strong>三条规律</strong>：① 同样 Kp 下，加 a0 后谐振被压住、超调变小，能用的 Kp 上限大大提高；② Kp 越大响应越快，但电流环在 1200 Hz 附近的增益也越大，越容易把 LCL 谐振激起来；③ a0 不是越大越好——它同时把 5 kHz 处的噪声增益抬高（见上一个演示），还会把谐振点往低频挪。模型说明：无源电阻按 0 处理（所以不加阻尼时谐振几乎不衰减）；有源阻尼按<strong>正阻尼方向</strong>接入（<code>u_ad = −a0·[i1(k)−i1(k−1)]</code>，等效给 <code>L1</code> 串 25 µH）；代码里写的是 <code>+a0·Δi1</code>，正负号由霍尔/PWM 极性决定，见 §5.5。</p></div>
+
+  </div>
+</section>
+
+<section class="section" id="c7">
+  <div class="narrow">
+    <div class="section-head"><span class="section-num">07</span><h2>自测题与术语速查</h2></div>
+    <p class="section-sub">点选项立即出答案和理由，检验是不是真懂了。</p>
+
+        <h3>7.1 三道自测题</h3>
+    <div class="quiz" id="q1">
+      <h4>Q1 · 有源阻尼为什么比串电阻更适合 430 kW PCS？</h4>
+      <button class="opt" data-ok="0">A. 因为算法比电阻更可靠</button>
+      <button class="opt" data-ok="1">B. 因为它等效出阻尼却不流过基波有功电流，没有额外损耗</button>
+      <button class="opt" data-ok="0">C. 因为它能把 LCL 谐振频率变成 0</button>
+      <div class="quiz-fb"></div>
+    </div>
+    <div class="quiz" id="q2">
+      <h4>Q2 · 电压型和电流型在理想连续域为什么可以互相转化？</h4>
+      <button class="opt" data-ok="0">A. 因为电压和电流单位可以互换</button>
+      <button class="opt" data-ok="0">B. 因为电容电压前馈等于电感电流反馈</button>
+      <button class="opt" data-ok="1">C. 因为电容电流就是电容电压的微分：i_C = C·du_C/dt</button>
+      <div class="quiz-fb"></div>
+    </div>
+    <div class="quiz" id="q3">
+      <h4>Q3 · 采样频率 10 kHz、总数字延时 1.5Ts 时，电容电流反馈的正阻尼上限是多少？</h4>
+      <button class="opt" data-ok="1">A. 约 1667 Hz（f_s / 6）</button>
+      <button class="opt" data-ok="0">B. 约 5000 Hz（f_s / 2）</button>
+      <button class="opt" data-ok="0">C. 约 3333 Hz（f_s / 3）</button>
+      <div class="quiz-fb"></div>
+    </div>
+
+        <h3>7.2 术语速查表</h3>
+    <div class="glossary">
+      <div><b>LCL 滤波器</b>逆变侧电感 + 并联电容 + 网侧电感组成的三阶低通，高频衰减 −60 dB/dec，但有谐振尖峰。</div>
+      <div><b>谐振频率 f_res</b>LC 能量交换的固有频率，随电网阻抗 Lg 变化而漂移。</div>
+      <div><b>阻尼比 ζ</b>衡量振荡衰减快慢的无量纲数；ζ=0 永不衰减，ζ 取 0.3~0.7 通常合适。</div>
+      <div><b>虚拟电阻</b>用控制反馈在等效电路里造出来的电阻，不发热、无有功损耗。</div>
+      <div><b>电流型 / 电压型</b>按反馈状态量区分：反馈电流 vs 反馈电压；理想连续域由 i_C=C·du_C/dt 联系。</div>
+      <div><b>一拍差分</b>u(k)=a0[i(k)−i(k−1)]，用当前采样减去上一拍采样近似微分，是离散域最简单的微分器。</div>
+      <div><b>正阻尼 / 负阻尼</b>等效虚拟电阻实部 &gt; 0 时压制振荡，&lt; 0 时反而放大振荡。</div>
+      <div><b>Ts / fs</b>采样周期 100 µs / 采样频率 10 kHz，本教程所有数字延时分析均基于此。</div>
+    </div>
+
+  </div>
+</section>
+<section class="section" id="c8">
+  <div class="narrow">
+    <div class="section-head"><span class="section-num">A</span><h2>附录：数学地基</h2></div>
+    <p class="section-sub">四条垫脚石：电感电容方程、拉普拉斯变换、KVL / KCL、复数与相量。正文随时会引用，卡住就回来查。</p>
+
+    <h3>A.1 四条地基（不会这些也能看懂）</h3>
+    <p>后面所有推导只用到四条规则。先花两分钟把它们弄明白，剩下的就全是代入和合并同类项。</p>
+
+    <div class="steps">
+      <div class="step">
+        <h4>地基一：电感和电容的"脾气"</h4>
+        <p><strong>电感怕电流突变</strong>：想让电流变化得快，就得加高电压，关系是 <code>u_L = L · di/dt</code>。<strong>电容怕电压突变</strong>：想让电压变化得快，就得灌进大电流，关系是 <code>i_C = C · du_C/dt</code>。这里的 <code>L</code> 单位是亨利（H）、<code>C</code> 是法拉（F）、<code>u</code> 是伏特（V）、<code>i</code> 是安培（A）。记牢这两条，LCL 整张电路就都能算了。</p>
+        <div class="formula left">电感：u_L = L · di/dt　　电容：i_C = C · du_C/dt</div>
+      </div>
+      <div class="step">
+        <h4>地基二：为什么"微分"变成了"乘 s"</h4>
+        <p>传递函数是在<strong>零初始条件</strong>下做拉普拉斯变换写出来的。把时域函数 <code>i(t)</code> 变成复频域函数 <code>I(s)</code> 时，有一条基本性质：</p>
+        <div class="formula left">L{ di/dt } = ∫₀^∞ e^(−st) · i'(t) dt = s·I(s) − i(0⁻)　→　零初始 i(0⁻) = 0 ⇒ <span class="hl">di/dt ⟷ s·I(s)</span></div>
+        <p>所以以后看到 <code>s</code>，直接把它读成"<strong>对时间求导</strong>"就行；反之 <code>1/s</code> 就是积分。在正弦稳态下 <code>s = jω</code>，乘 <code>s</code> 等于乘 <code>jω</code>：幅值乘 ω、相位超前 90°——这正是电感"感抗 <code>ωL</code>、电压超前电流 90°"的复频域写法。同理，两次微分就是 <code>s²</code>，三次微分就是 <code>s³</code>。</p>
+        <div class="callout callout-info"><strong>为什么非要换成 s？</strong>在时域里，LCL 是一组互相耦合的微分方程，不好看结构；换成 <code>s</code> 之后微分变成乘法，电路方程就变成普通代数方程，能直接整理出"<code>输出 / 输入</code>"的传递函数，谐振频率、阻尼比一眼就能读出来。</div>
+      </div>
+      <div class="step">
+        <h4>地基三：KVL、KCL，以及"把电源置零"</h4>
+        <p><strong>KVL（电压定律）</strong>：沿一个回路走一圈，各段电压降之和等于电源电压。<strong>KCL（电流定律）</strong>：流进一个节点的电流等于流出的电流。另外要用<strong>叠加定理</strong>：求"某个输入 → 某个输出"的传递函数时，把<strong>其他独立源置零</strong>；电压源置零就是短路（电压为 0），电流源置零就是断路。</p>
+      </div>
+      <div class="step">
+        <h4>地基四：复数与相量（读频率响应必备）</h4>
+        <p>后面 §3.4 推一拍差分的频率响应时，会反复用到 <code>j</code>、<code>e^(jωt)</code>、"乘 j = 超前 90°"和"实部耗能 / 虚部不耗能"。这里一次讲透，后面就不用再猜。</p>
+        <p><strong>(1) 为什么要用复数？</strong>正弦稳态下，电路里所有电压电流都是<strong>同一频率</strong>的正弦波，形状一样，彼此只差<strong>幅值 A</strong> 和<strong>初相 φ</strong> 两个数。复数正好能用一个数同时装下这两个信息：<code>Ã = A·e^(jφ) = A(cosφ + j sinφ)</code>，叫<strong>相量</strong>。其中 <code>j² = −1</code>，是复平面的纵轴单位；<code>a + jb</code> 就是平面上的点 <code>(a, b)</code>。</p>
+        <p><strong>(2) 欧拉公式与真实波形的对应</strong>：<code>e^(jθ) = cosθ + j sinθ</code>。当 <code>θ = ωt</code> 时，<code>e^(jωt)</code> 是单位圆上匀速转的向量，它的<strong>实部</strong>正是 <code>cos(ωt)</code>。所以真实正弦波可以由相量还原：</p>
+        <div class="formula left">x(t) = A·cos(ωt + φ) = <span class="hl">Re{ A·e^(jφ) · e^(jωt) }</span>　　其中 A·e^(jφ) 是相量</div>
+        <p><strong>(3) 乘 j 为什么是"超前 90°"？</strong>因为 <code>j = e^(j90°)</code>，所以 <code>j·A·e^(jφ) = A·e^(j(φ+90°))</code>：幅值不变，相位加 90°（在复平面上就是逆时针转 90°）。同理乘 <code>−j</code> 是滞后 90°。推广一下：<strong>两个相量相乘 = 幅值相乘、相位相加；相除 = 幅值相除、相位相减</strong>。因此传递函数 <code>H(jω) = 输出相量 / 输入相量</code> 的模 <code>|H|</code> 就是增益、辐角 <code>∠H</code> 就是输出相对输入的相移。</p>
+        <p><strong>(4) 实部 / 虚部为什么对应"耗能 / 不耗能"？</strong>把输入电流取作相位基准（当作正实数 <code>I</code>），输出电压 <code>U = H·I = (R + jX)·I</code>。其中 <code>R·I</code> 与电流<strong>同相</strong>，瞬时功率 <code>u·i = R·I²cos²(ωt)</code> 始终 ≥ 0，平均功率 <code>P = ½·R·I² &gt; 0</code>——这部分能量被真实消耗掉，所以 <code>R</code> 是<strong>电阻性（阻尼）</strong>；而 <code>jX·I</code> 与电流<strong>相差 90°</strong>，功率 <code>∝ sin(ωt)cos(ωt)</code> 正负交替、平均为 0，能量只是来回储放，所以 <code>X</code> 是<strong>电感/电容性（移频）</strong>。</p>
+        <div class="chart-box" style="margin:14px 0">
+          <svg role="img" viewBox="0 0 680 215" width="100%" xmlns="http://www.w3.org/2000/svg">
+            <title>相量的实部与虚部：有功与无功</title>
+            <desc>输入电流沿实轴，输出电压 U 分解为同相分量 R·I 与正交分量 jX·I，前者有功耗能，后者无功储放。</desc>
+            <defs><marker id="ah4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+            <line x1="60" y1="150" x2="340" y2="150" stroke="var(--text)" stroke-width="1" fill="none"/>
+            <line x1="100" y1="30" x2="100" y2="195" stroke="var(--text)" stroke-width="1" fill="none"/>
+            <text x="348" y="154" fill="var(--text-muted)" font-size="12">实轴 = 输入电流 I 的方向（相位基准）</text>
+            <text x="60" y="26" fill="var(--text-muted)" font-size="12">虚轴（乘 j，超前 90°）</text>
+            <line x1="100" y1="150" x2="250" y2="150" stroke="var(--viz-series-2)" stroke-width="3" fill="none" marker-end="url(#ah4)"/>
+            <line x1="250" y1="150" x2="250" y2="70" stroke="var(--viz-series-1)" stroke-width="2" fill="none" stroke-dasharray="4 3"/>
+            <line x1="100" y1="150" x2="250" y2="70" stroke="var(--viz-series-2)" stroke-width="2" fill="none" marker-end="url(#ah4)"/>
+            <text x="175" y="172" fill="var(--text)" font-size="12" text-anchor="middle">R·I（同相 → 有功耗能）</text>
+            <text x="262" y="108" fill="var(--text)" font-size="12">jX·I（正交 → 无功）</text>
+            <text x="145" y="110" fill="var(--text)" font-size="12">U = (R+jX)·I</text>
+            <rect x="380" y="52" width="260" height="132" rx="8" fill="var(--surface)" stroke="var(--border)" stroke-width="0.5"/>
+            <text x="396" y="78" fill="var(--text)" font-size="14">代入 §3.4 的实测数</text>
+            <text x="396" y="106" fill="var(--text)" font-size="12">H = 0.068 + j0.171 Ω，I = 10 A</text>
+            <text x="396" y="130" fill="var(--text)" font-size="12">U = 0.68 + j1.71 V</text>
+            <text x="396" y="156" fill="var(--text)" font-size="12">同相 0.68 V → P = ½·0.68·10</text>
+            <text x="396" y="174" fill="var(--text-muted)" font-size="12">= 3.4 W/相，吃掉谐振能量</text>
+          </svg>
+        </div>
+        <p>图里这组数正好和 §3.4 对得上：<code>H = 0.068 + j0.171 Ω</code> 乘 10 A 电流，得到同相电压 0.68 V（每相消耗约 3.4 W 的谐振能量）和正交电压 1.71 V（只储放能、等效虚电感）。<strong>复数的实部/虚部不是抽象记号，而是直接对应"耗能的阻尼"与"移频的电感"。</strong></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="narrow">
+    <p style="margin-top:32px">源码依据：<code>430kW 三电平 PCS · pcs_430kw_dsp-develop_zjc_newMs</code> 与 <code>CtrActiveDamp.lib</code> 反汇编核对笔记。</p>
+  </div>
+</footer>
+
+<div class="fab-stack">
+  <button class="fab" id="tocBtn" type="button" aria-label="打开目录" aria-expanded="false">目录</button>
+  <button class="fab" id="topBtn" type="button" aria-label="回到顶部">↑</button>
+</div>
+<div class="toc-mask" id="tocMask"></div>
+<aside class="toc-panel" id="tocPanel" aria-label="全文目录">
+  <div class="toc-head"><strong>目录</strong><button class="toc-close" id="tocClose" type="button" aria-label="关闭目录">×</button></div>
+  <nav class="toc-body" id="tocBody"></nav>
+</aside>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var themeBtn = document.getElementById('themeBtn');
+  themeBtn.addEventListener('click', function () {
+    root.setAttribute('data-theme', root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+
+  var navLinks = document.querySelectorAll('#nav a');
+  var sections = [];
+  for (var i = 0; i < navLinks.length; i++) {
+    sections.push(document.querySelector(navLinks[i].getAttribute('href')));
+  }
+  function readColor(name) {
+    var probe = document.createElement('span');
+    probe.style.color = 'var(' + name + ')';
+    probe.style.display = 'none';
+    document.body.appendChild(probe);
+    var val = getComputedStyle(probe).color;
+    probe.remove();
+    return val;
+  }
+  function pal() {
+    return {
+      accent: readColor('--accent'),
+      accent2: readColor('--accent2'),
+      accent3: readColor('--accent3'),
+      danger: readColor('--danger'),
+      text: readColor('--text'),
+      muted: readColor('--text-muted'),
+      border: readColor('--border'),
+      surface: readColor('--surface')
+    };
+  }
+  function setupCanvas(id) {
+    var c = document.getElementById(id);
+    var dpr = window.devicePixelRatio || 1;
+    var w = c.clientWidth || 800;
+    var h = id === 'cvDelay' || id === 'cvStep' ? 280 : 260;
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+    var ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { c: c, ctx: ctx, w: w, h: h };
+  }
+  function drawAxes(ctx, w, h, p, xl, yl) {
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = p.border;
+    ctx.lineWidth = 1;
+    ctx.font = '11px ' + getComputedStyle(document.body).fontFamily;
+    ctx.fillStyle = p.muted;
+    for (var g = 1; g <= 4; g++) {
+      var x = 48 + (w - 68) * g / 5;
+      ctx.beginPath(); ctx.moveTo(x, 20); ctx.lineTo(x, h - 34); ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillText(Math.round(xl * g / 5) + ' Hz', x, h - 16);
+    }
+    var rows = 4;
+    for (var r = 0; r <= rows; r++) {
+      var y = 20 + (h - 54) * r / rows;
+      ctx.beginPath(); ctx.moveTo(48, y); ctx.lineTo(w - 20, y); ctx.stroke();
+      ctx.textAlign = 'right';
+      ctx.fillText(yl(r, rows), 42, y + 4);
+    }
+  }
+
+  var sv = document.getElementById('sv'), sr = document.getElementById('sr');
+  function calcLoss() {
+    var u = parseFloat(sv.value), r = parseFloat(sr.value);
+    var p = 3 * u * u / r;
+    document.getElementById('lv').textContent = u + ' V';
+    document.getElementById('lr').textContent = r.toFixed(1) + ' Ω';
+    document.getElementById('lossOut').textContent = (p / 1000).toFixed(1) + ' kW';
+    document.getElementById('lossPct').textContent = (p / 430000 * 100).toFixed(1) + ' %';
+  }
+  sv.addEventListener('input', calcLoss);
+  sr.addEventListener('input', calcLoss);
+  calcLoss();
+
+  var sfs = document.getElementById('sfs'), sfres = document.getElementById('sfres');
+  function drawDelay() {
+    var g = setupCanvas('cvDelay'), ctx = g.ctx, w = g.w, h = g.h, p = pal();
+    var fs = parseFloat(sfs.value) * 1000;
+    var fres = parseFloat(sfres.value);
+    var fmax = 5000;
+    drawAxes(ctx, w, h, p, fmax, function (r, rows) { return (1 - 2 * r / rows).toFixed(1); });
+    var R0 = 1;
+    function reOf(f) { return R0 * Math.cos(1.5 * 2 * Math.PI * f / fs); }
+    ctx.strokeStyle = p.muted; ctx.lineWidth = 1; ctx.setLineDash([5, 4]);
+    var y0 = 20 + (h - 54) * 0.5;
+    ctx.beginPath(); ctx.moveTo(48, y0); ctx.lineTo(w - 20, y0); ctx.stroke();
+    ctx.setLineDash([]);
+    function fx(f) { return 48 + (w - 68) * f / fmax; }
+    function fy(v) { return 20 + (h - 54) * (1 - v) / 2; }
+    ctx.strokeStyle = p.accent; ctx.lineWidth = 2.2; ctx.beginPath();
+    for (var f = 0; f <= fmax; f += 25) {
+      var x = fx(f), y = fy(reOf(f));
+      if (f === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    var bound = fs / 6;
+    if (bound <= fmax) {
+      ctx.strokeStyle = p.accent3; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(fx(bound), 20); ctx.lineTo(fx(bound), h - 34); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = p.accent3; ctx.textAlign = 'left';
+      ctx.fillText('fs/6 = ' + Math.round(bound) + ' Hz', Math.min(fx(bound) + 6, w - 130), 32);
+    }
+    var rx = fx(fres), ry = fy(reOf(fres));
+    ctx.fillStyle = reOf(fres) > 0 ? p.accent2 : p.danger;
+    ctx.beginPath(); ctx.arc(rx, ry, 5, 0, 2 * Math.PI); ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillText('f_res', rx, h - 48);
+    document.getElementById('lfs').textContent = (fs / 1000).toFixed(1) + ' kHz';
+    document.getElementById('lfres').textContent = fres + ' Hz';
+    document.getElementById('obound').textContent = Math.round(bound) + ' Hz';
+    var v = reOf(fres);
+    document.getElementById('oreq').textContent = v.toFixed(2);
+    var st = document.getElementById('ostate');
+    if (fres > fmax) { st.textContent = '超出显示范围'; st.className = 'n'; }
+    else if (v > 0.05) { st.textContent = '正阻尼 · 安全'; st.className = 'n good'; }
+    else if (v < -0.05) { st.textContent = '负阻尼 · 助振'; st.className = 'n bad'; }
+    else { st.textContent = '阻尼失效边界'; st.className = 'n bad'; }
+  }
+  sfs.addEventListener('input', drawDelay);
+  sfres.addEventListener('input', drawDelay);
+  drawDelay();
+
+  var sa0 = document.getElementById('sa0');
+  function drawDiff() {
+    var g = setupCanvas('cvDiff'), ctx = g.ctx, w = g.w, h = g.h, p = pal();
+    var a0 = parseFloat(sa0.value), Ts = 0.0001, fmax = 5000;
+    drawAxes(ctx, w, h, p, fmax, function (r, rows) { return (2 * a0 * (1 - r / rows)).toFixed(2); });
+    function fx(f) { return 48 + (w - 68) * f / fmax; }
+    function fy(mag) { return 20 + (h - 54) * (1 - mag / (2 * a0)); }
+    ctx.strokeStyle = p.accent; ctx.lineWidth = 2.2; ctx.beginPath();
+    for (var f = 0; f <= fmax; f += 25) {
+      var mag = 2 * a0 * Math.sin(Math.PI * f / fmax);
+      var x = fx(f), y = fy(mag);
+      if (f === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.fillStyle = p.accent; ctx.textAlign = 'left';
+    ctx.font = '12px ' + getComputedStyle(document.body).fontFamily;
+    ctx.fillText('|H(f)| = 2·a0·sin(ωTs/2)', 56, 34);
+    ctx.fillStyle = p.muted;
+    ctx.fillText('相位 ∠H = 90° − ωTs/2', 56, 52);
+    var mag50 = 2 * a0 * Math.sin(Math.PI * 50 / fmax);
+    var mag5k = 2 * a0;
+    document.getElementById('la0').textContent = a0.toFixed(2);
+    document.getElementById('oLad').textContent = (a0 * Ts * 1e6).toFixed(1) + ' µH';
+    document.getElementById('o50').textContent = mag50.toFixed(4) + ' V/A (' + (mag50 * 360).toFixed(1) + ' V)';
+    document.getElementById('o5k').textContent = mag5k.toFixed(3) + ' V/A';
+  }
+  sa0.addEventListener('input', drawDiff);
+  drawDiff();
+
+  var skp = document.getElementById('skp'), ska = document.getElementById('ska');
+  var stepCache = {};
+  function simStep(Kp, a0) {
+    var key = Kp.toFixed(2) + '_' + a0.toFixed(2);
+    if (stepCache[key]) return stepCache[key];
+    var L1 = 140e-6, LT = 340e-6, C = 177.38e-6;
+    var Ts = 100e-6, Td = 1.5 * Ts, dt = 5e-6, T = 0.04, tStep = 0.002, iref = 100;
+    var Ki = Kp * 2 * Math.PI * 30;
+    var i1 = 0, uC = 0, i2 = 0, integ = 0, prevI1 = 0, uApp = 0;
+    var nextSample = 0, nextRec = 0, recDt = 100e-6;
+    var queue = [], qh = 0;
+    var N = Math.round(T / recDt) + 1;
+    var trace = new Array(N), ti = 0;
+    var peak = -1e9, diverged = false;
+    var n = Math.round(T / dt);
+    for (var k = 0; k < n; k++) {
+      var t = k * dt;
+      if (t + 1e-12 >= nextSample) {
+        var ref = t >= tStep ? iref : 0;
+        var err = ref - i2;
+        integ += err * Ts;
+        if (integ > 400) integ = 400; else if (integ < -400) integ = -400;
+        var uctrl = Kp * err + Ki * integ;
+        var uad = -a0 * (i1 - prevI1);
+        prevI1 = i1;
+        queue.push([t + Td, uctrl + uad]);
+        nextSample += Ts;
+      }
+      while (qh < queue.length && t + 1e-12 >= queue[qh][0]) { uApp = queue[qh][1]; qh++; }
+      if (t + 1e-12 >= nextRec) { trace[ti++] = i2; nextRec += recDt; }
+      var k1a = (uApp - uC) / L1, k1b = (i1 - i2) / C, k1c = uC / LT;
+      var i1b = i1 + 0.5 * dt * k1a, uCb = uC + 0.5 * dt * k1b, i2b = i2 + 0.5 * dt * k1c;
+      var k2a = (uApp - uCb) / L1, k2b = (i1b - i2b) / C, k2c = uCb / LT;
+      var i1c = i1 + 0.5 * dt * k2a, uCc = uC + 0.5 * dt * k2b, i2c = i2 + 0.5 * dt * k2c;
+      var k3a = (uApp - uCc) / L1, k3b = (i1c - i2c) / C, k3c = uCc / LT;
+      var i1d = i1 + dt * k3a, uCd = uC + dt * k3b, i2d = i2 + dt * k3c;
+      var k4a = (uApp - uCd) / L1, k4b = (i1d - i2d) / C, k4c = uCd / LT;
+      i1 += dt * (k1a + 2 * k2a + 2 * k3a + k4a) / 6;
+      uC += dt * (k1b + 2 * k2b + 2 * k3b + k4b) / 6;
+      i2 += dt * (k1c + 2 * k2c + 2 * k3c + k4c) / 6;
+      if (t >= tStep && i2 > peak) peak = i2;
+      if (!isFinite(i2) || Math.abs(i2) > 400 || Math.abs(i1) > 5000) { diverged = true; break; }
+    }
+    var res = { trace: trace, count: ti, pp: 0, ov: null, cls: '发散失稳', div: diverged };
+    if (!diverged) {
+      var tailStart = Math.round((T - 0.01) / recDt);
+      var tmin = 1e9, tmax = -1e9;
+      for (var j = tailStart; j < ti; j++) {
+        if (trace[j] < tmin) tmin = trace[j];
+        if (trace[j] > tmax) tmax = trace[j];
+      }
+      res.pp = tmax - tmin;
+      res.ov = (peak - iref) / iref * 100;
+      res.cls = res.pp > 20 ? '持续振荡' : (res.pp > 4 ? '振荡未平息' : '稳定');
+    }
+    stepCache[key] = res;
+    return res;
+  }
+
+  function drawStep() {
+    var Kp = parseFloat(skp.value), a0 = parseFloat(ska.value);
+    document.getElementById('lkp').textContent = Kp.toFixed(2);
+    document.getElementById('lka').textContent = a0.toFixed(2);
+    var rAd = simStep(Kp, a0), rNo = simStep(Kp, 0);
+    var g = setupCanvas('cvStep'), ctx = g.ctx, w = g.w, h = g.h, p = pal();
+    var L = 56, R = 18, T = 22, B = 34, Tmax = 0.04, ymin = -50, ymax = 220;
+    var font = getComputedStyle(document.body).fontFamily;
+    function fx(t) { return L + (w - L - R) * t / Tmax; }
+    function fy(v) { return T + (h - T - B) * (ymax - v) / (ymax - ymin); }
+    ctx.clearRect(0, 0, w, h);
+    ctx.font = '11px ' + font;
+    ctx.strokeStyle = p.border; ctx.lineWidth = 1;
+    var ys = [0, 50, 100, 150, 200];
+    for (var yI = 0; yI < ys.length; yI++) {
+      var yy = fy(ys[yI]);
+      ctx.beginPath(); ctx.moveTo(L, yy); ctx.lineTo(w - R, yy); ctx.stroke();
+      ctx.fillStyle = p.muted; ctx.textAlign = 'right';
+      ctx.fillText(ys[yI] + '', L - 8, yy + 4);
+    }
+    for (var ms = 0; ms <= 40; ms += 10) {
+      var xx = fx(ms / 1000);
+      ctx.beginPath(); ctx.moveTo(xx, T); ctx.lineTo(xx, h - B); ctx.stroke();
+      ctx.fillStyle = p.muted; ctx.textAlign = 'center';
+      ctx.fillText(ms + ' ms', xx, h - 14);
+    }
+    ctx.fillStyle = p.muted; ctx.textAlign = 'left';
+    ctx.fillText('i2 / A', 8, 14);
+    ctx.strokeStyle = p.muted; ctx.setLineDash([5, 4]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(L, fy(100)); ctx.lineTo(w - R, fy(100)); ctx.stroke();
+    ctx.setLineDash([]);
+    function plot(r, color, width, dash) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(L, T, w - L - R, h - T - B); ctx.clip();
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
+      ctx.beginPath();
+      for (var j = 0; j < r.count; j++) {
+        var x = fx(j * 1e-4), y = fy(r.trace[j]);
+        if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+      ctx.setLineDash([]);
+    }
+    plot(rNo, p.accent3, 1.8, [6, 4]);
+    plot(rAd, p.accent, 2.2, []);
+    var lgx = L + 12, lgy = T + 16;
+    ctx.lineWidth = 2; ctx.strokeStyle = p.accent3; ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(lgx, lgy - 4); ctx.lineTo(lgx + 22, lgy - 4); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = p.muted; ctx.textAlign = 'left';
+    ctx.fillText('无阻尼 a0 = 0', lgx + 28, lgy);
+    ctx.strokeStyle = p.accent; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(lgx, lgy + 12); ctx.lineTo(lgx + 22, lgy + 12); ctx.stroke();
+    ctx.fillStyle = p.accent;
+    ctx.fillText('有阻尼 a0 = ' + a0.toFixed(2), lgx + 28, lgy + 16);
+
+    function fillRow(sfx, r) {
+      document.getElementById('ov' + sfx).textContent = r.div ? '—' : r.ov.toFixed(0) + '%';
+      document.getElementById('rp' + sfx).textContent = r.div ? '—' : r.pp.toFixed(1) + ' A';
+      var el = document.getElementById('st' + sfx);
+      el.textContent = r.cls;
+      el.style.color = r.cls === '稳定' ? p.accent2 : (r.cls === '振荡未平息' ? '' : p.danger);
+    }
+    fillRow('Ad', rAd);
+    fillRow('No', rNo);
+
+    var txt;
+    if (a0 <= 0) {
+      txt = '当前 a0 = 0：两条曲线完全重合，等于没加有源阻尼。把 a0 拉开再对比。';
+    } else if (rAd.div) {
+      txt = 'Kp = ' + Kp.toFixed(2) + ' 时即使加了 a0 = ' + a0.toFixed(2) + ' 也压不住（发散）——Kp 把 1200 Hz 附近的环路增益推得太高，先降 Kp 或加大 a0。';
+    } else if (rNo.div) {
+      txt = 'Kp = ' + Kp.toFixed(2) + '：不加阻尼时 i2 直接发散；加上 a0 = ' + a0.toFixed(2) + ' 后尾段峰峰值只有 ' + rAd.pp.toFixed(1) + ' A（' + rAd.cls + '），超调 ' + rAd.ov.toFixed(0) + '%。';
+    } else if (rNo.pp > 4) {
+      txt = 'Kp = ' + Kp.toFixed(2) + '：不加阻尼时尾段还在 1200 Hz 附近振荡（峰峰值 ' + rNo.pp.toFixed(1) + ' A，' + rNo.cls + '）；加 a0 = ' + a0.toFixed(2) + ' 后降到 ' + rAd.pp.toFixed(1) + ' A（' + rAd.cls + '）。';
+    } else {
+      txt = 'Kp = ' + Kp.toFixed(2) + '：两种工况都还稳得住，加 a0 后尾段峰峰值从 ' + rNo.pp.toFixed(1) + ' A 降到 ' + rAd.pp.toFixed(1) + ' A，阻尼余量更大。';
+    }
+    document.getElementById('stepNote').textContent = txt;
+  }
+  skp.addEventListener('input', drawStep);
+  ska.addEventListener('input', drawStep);
+  drawStep();
+
+  var quizFb = {
+    q1: '正确。虚拟电阻不承担基波有功电流，所以不产生额外发热损耗，只压谐振峰。',
+    q2: '正确。电容电流等于电容电压对时间的微分乘 C，所以电压微分反馈与电流比例反馈等价。',
+    q3: '正确。总延时 1.5Ts 时 R_eq = R0·cos(1.5ωTs)，正阻尼要求 f < fs/6 = 1667 Hz。'
+  };
+  var fbFail = '再想想，点另一个选项看看理由。';
+  var quizzes = document.querySelectorAll('.quiz');
+  for (var qi = 0; qi < quizzes.length; qi++) {
+    (function (box) {
+      var opts = box.querySelectorAll('.opt'), fb = box.querySelector('.quiz-fb');
+      for (var oi = 0; oi < opts.length; oi++) {
+        opts[oi].addEventListener('click', function () {
+          for (var k = 0; k < opts.length; k++) { opts[k].className = 'opt'; }
+          var ok = this.getAttribute('data-ok') === '1';
+          this.className = 'opt ' + (ok ? 'right' : 'wrong');
+          fb.textContent = ok ? quizFb[box.id] : fbFail;
+          fb.style.color = ok ? 'var(--accent2)' : 'var(--danger)';
+        });
+      }
+    })(quizzes[qi]);
+  }
+
+
+  // ================= 阅读辅助：进度条 / 本节导航 / 目录抽屉 / 回到顶部 =================
+  var progressEl = document.getElementById('progress');
+  var tocBtn = document.getElementById('tocBtn');
+  var tocPanel = document.getElementById('tocPanel');
+  var tocMask = document.getElementById('tocMask');
+  var tocClose = document.getElementById('tocClose');
+  var tocBody = document.getElementById('tocBody');
+  var topBtn = document.getElementById('topBtn');
+  var readSections = [];
+  var tocSubLinks = [];
+  var headEls = [];
+
+  function makeEl(tag, cls, text) {
+    var el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text) el.textContent = text;
+    return el;
+  }
+
+  (function buildReadingNav() {
+    var mainEl = document.querySelector('main');
+    if (!mainEl) return;
+    var secs = mainEl.querySelectorAll('section.section');
+    for (var i = 0; i < secs.length; i++) {
+      var sec = secs[i];
+      var numEl = sec.querySelector('.section-num');
+      var titleEl = sec.querySelector('.section-head h2');
+      if (!titleEl) continue;
+      var numTxt = numEl ? numEl.textContent.trim() : '';
+      var titleTxt = titleEl.textContent.trim();
+      if (!sec.id) sec.id = 'sec-' + i;
+
+      // 目录里的章节链接
+      var secLink = makeEl('a', 'toc-sec');
+      secLink.href = '#' + sec.id;
+      if (numTxt) secLink.appendChild(makeEl('span', 'n', numTxt));
+      secLink.appendChild(document.createTextNode(titleTxt));
+      tocBody.appendChild(secLink);
+
+      // 只取 .narrow 的直接 h3 子标题，避开卡片里的 h3
+      var narrow = sec.querySelector('.narrow');
+      var hs = [];
+      if (narrow) {
+        for (var k = 0; k < narrow.children.length; k++) {
+          if (narrow.children[k].tagName === 'H3') hs.push(narrow.children[k]);
+        }
+      }
+      var subLinks = [];
+      for (var j = 0; j < hs.length; j++) {
+        var hEl = hs[j];
+        if (!hEl.id) hEl.id = sec.id + '-h' + j;
+        var subLink = makeEl('a', 'toc-sub', hEl.textContent.trim());
+        subLink.href = '#' + hEl.id;
+        tocBody.appendChild(subLink);
+        subLink.addEventListener('click', closeToc);
+        subLinks.push({ el: hEl, a: subLink });
+        headEls.push(hEl);
+      }
+      secLink.addEventListener('click', closeToc);
+      readSections.push({ el: sec, a: secLink, subs: subLinks });
+
+      // 节内小导航（≥2 个 h3 才生成）
+      if (hs.length >= 2 && narrow) {
+        var mini = makeEl('nav', 'mini-toc');
+        mini.appendChild(makeEl('span', 'lbl', '本节'));
+        for (var m = 0; m < hs.length; m++) {
+          var chip = makeEl('a', '', hs[m].textContent.trim());
+          chip.href = '#' + hs[m].id;
+          mini.appendChild(chip);
+        }
+        var subEl = narrow.querySelector('.section-sub');
+        if (subEl && subEl.parentNode === narrow) {
+          narrow.insertBefore(mini, subEl.nextSibling);
+        } else {
+          narrow.insertBefore(mini, narrow.firstChild);
+        }
+      }
+    }
+  })();
+
+  function openToc() {
+    tocPanel.className = 'toc-panel open';
+    tocMask.className = 'toc-mask open';
+    tocBtn.setAttribute('aria-expanded', 'true');
+  }
+  function closeToc() {
+    tocPanel.className = 'toc-panel';
+    tocMask.className = 'toc-mask';
+    tocBtn.setAttribute('aria-expanded', 'false');
+  }
+  tocBtn.addEventListener('click', function () {
+    if (tocPanel.className.indexOf('open') >= 0) { closeToc(); } else { openToc(); }
+  });
+  tocClose.addEventListener('click', closeToc);
+  tocMask.addEventListener('click', closeToc);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' || e.keyCode === 27) closeToc();
+  });
+  topBtn.addEventListener('click', function () {
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (err) { window.scrollTo(0, 0); }
+  });
+
+  function topOf(el) {
+    return el.getBoundingClientRect().top + window.scrollY;
+  }
+  var rafPending = false;
+  function updateReading() {
+    rafPending = false;
+    var doc = document.documentElement;
+    var max = doc.scrollHeight - window.innerHeight;
+    var y = window.scrollY || doc.scrollTop || 0;
+    if (progressEl) progressEl.style.width = (max > 0 ? Math.min(100, (y / max) * 100) : 0).toFixed(2) + '%';
+
+    var curSec = -1;
+    for (var i = 0; i < readSections.length; i++) {
+      if (topOf(readSections[i].el) <= y + 140) curSec = i;
+    }
+    for (var s = 0; s < readSections.length; s++) {
+      readSections[s].a.style.color = s === curSec ? 'var(--accent)' : '';
+    }
+    var curH = null;
+    for (var hI = 0; hI < headEls.length; hI++) {
+      if (topOf(headEls[hI]) <= y + 160) curH = headEls[hI];
+    }
+    for (var r = 0; r < readSections.length; r++) {
+      for (var u = 0; u < readSections[r].subs.length; u++) {
+        var item = readSections[r].subs[u];
+        item.a.className = 'toc-sub' + (item.el === curH ? ' active' : '');
+      }
+    }
+  }
+  function onReadingScroll() {
+    if (!rafPending) {
+      rafPending = true;
+      if (window.requestAnimationFrame) { window.requestAnimationFrame(updateReading); } else { setTimeout(updateReading, 40); }
+    }
+  }
+  window.addEventListener('scroll', onReadingScroll, { passive: true });
+  window.addEventListener('resize', onReadingScroll);
+  updateReading();
+
+  function onScroll() {
+    var y = window.scrollY + 120, active = 0;
+    for (var s = 0; s < sections.length; s++) {
+      if (sections[s] && sections[s].offsetTop <= y) active = s;
+    }
+    for (var n = 0; n < navLinks.length; n++) {
+      navLinks[n].className = n === active ? 'active' : '';
+    }
+  }
+  window.addEventListener('scroll', onScroll);
+  window.addEventListener('resize', function () { drawDelay(); drawDiff(); drawStep(); });
+  root.addEventListener('themechange', function () { drawDelay(); drawDiff(); drawStep(); });
+  themeBtn.addEventListener('click', function () { setTimeout(function () { drawDelay(); drawDiff(); drawStep(); }, 30); });
+  onScroll();
+})();
+</script>
+</body>
+</html>
